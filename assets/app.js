@@ -8,6 +8,10 @@ const SUPABASE_URL = "https://xkuypxublyyrevrmaale.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_AK9mLZ12c6fUaltPDtTD2Q_oNfG6sXD";
 const CREATE_USER_FUNCTION = "create-user";
 
+// Domínio técnico usado quando o usuário de CPF (gestor, secretário escolar, professor) entra apenas com CPF e senha.
+const CPF_LOGIN_DOMAIN = "cpf.gestaoescolar.local";
+const CPF_LOGIN_ROLES = new Set(["secretario_escolar", "gestor", "professor"]);
+
 // E-mail(s) exclusivos do proprietário do sistema com acesso ao licenciamento de cidades.
 const OWNER_EMAILS = [
   "ws048400@gmail.com"
@@ -80,6 +84,18 @@ function getTodayIso() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function normalizeIsoDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || "").trim());
+  if (!match) return "";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return "";
+  }
+  return `${match[1]}-${match[2]}-${match[3]}`;
+}
+
 function getScopedStorageKey(baseKey) {
   const userScope = currentProfile?.id ? `_${currentProfile.id}` : "";
   return `${baseKey}${userScope}`;
@@ -101,6 +117,10 @@ function isAuth401Error(err) {
   const status = Number(err?.status || err?.statusCode || 0);
   const msg = String(err?.message || "").toLowerCase();
   return status === 401 || msg.includes("invalid api key") || msg.includes("jwt") || msg.includes("401");
+}
+
+function buildCpfAuthEmail(cpfDigits) {
+  return `cpf_${cpfDigits}@${CPF_LOGIN_DOMAIN}`;
 }
 
 // 21 blocos exibidos no cadastro da unidade escolar e na seção CENSO ESCOLAR (gestor e secretário escolar)
@@ -548,13 +568,16 @@ function updateRoleLabel() {
     return;
   }
   const activeSchool = getActiveSchool();
+  const cpfSuffix = currentProfile.cpf ? ` · CPF ${formatCpf(currentProfile.cpf)}` : "";
   if (isSecretaria()) {
     $("user-role").textContent = activeSchool
       ? `Secretaria · ${activeSchool.name}`
       : "Secretaria de Educação · Rede Municipal";
   } else {
     const baseRole = roleNames[currentProfile.role] || currentProfile.role;
-    $("user-role").textContent = activeSchool ? `${baseRole} · ${activeSchool.name}` : baseRole;
+    $("user-role").textContent = activeSchool
+      ? `${baseRole} · ${activeSchool.name}${cpfSuffix}`
+      : `${baseRole}${cpfSuffix}`;
   }
 }
 
@@ -663,9 +686,9 @@ function showApp(profile, user) {
 
   $("login-view").classList.add("hidden");
   $("app-view").classList.remove("hidden");
-  $("user-name").textContent = profile.full_name || user.email;
+  $("user-name").textContent = profile.full_name || formatCpf(profile.cpf) || user.email;
   updateRoleLabel();
-  $("avatar").textContent = (profile.full_name || user.email).charAt(0).toUpperCase();
+  $("avatar").textContent = (profile.full_name || formatCpf(profile.cpf) || user.email || "U").charAt(0).toUpperCase();
 
   document.querySelectorAll("[data-roles]").forEach(el => {
     const roles = el.dataset.roles.split(",");
@@ -765,7 +788,10 @@ function go(page) {
     renderStudentTransfers();
   }
   if (page === "diario" && canAccessDiary()) loadLessons();
-  if (page === "usuarios") loadProfiles();
+  if (page === "usuarios") {
+    syncUserFormByRole();
+    loadProfiles();
+  }
   if (page === "matriz") {
     fillMonitorSubjectSelect();
     renderCurriculum();
@@ -809,6 +835,34 @@ async function requireConfig() {
   return true;
 }
 
+// Resolve o e-mail de autenticação quando o usuário entra com CPF (para secretário escolar, gestor e professor).
+async function resolveAuthEmailFromIdentifier(rawIdentifier) {
+  const clean = String(rawIdentifier || "").trim();
+  const digits = normalizeCpf(clean);
+  const looksLikeCpf = !clean.includes("@") && digits.length === 11;
+
+  if (!looksLikeCpf) {
+    return { loginEmail: clean.toLowerCase(), isCpfLogin: false, cpfDigits: null };
+  }
+
+  let resolvedEmail = buildCpfAuthEmail(digits);
+  try {
+    const { data: profileByCpf } = await supabase
+      .from("profiles")
+      .select("email, role")
+      .eq("cpf", digits)
+      .maybeSingle();
+
+    if (profileByCpf?.email) {
+      resolvedEmail = String(profileByCpf.email).trim().toLowerCase();
+    }
+  } catch {
+    // Se a leitura anônima de profiles estiver bloqueada por RLS, usa o e-mail técnico do CPF.
+  }
+
+  return { loginEmail: resolvedEmail, isCpfLogin: true, cpfDigits: digits };
+}
+
 $("login-form")?.addEventListener("submit", async e => {
   e.preventDefault();
   $("login-error").textContent = "";
@@ -820,14 +874,23 @@ $("login-form")?.addEventListener("submit", async e => {
   try {
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
 
+    const rawId = $("email").value.trim();
+    const digits = normalizeCpf(rawId);
+    if (!rawId.includes("@") && digits.length > 0 && digits.length !== 11) {
+      $("login-error").textContent = "CPF inválido: informe os 11 dígitos do CPF ou seu e-mail institucional.";
+      return;
+    }
+
+    const { loginEmail } = await resolveAuthEmailFromIdentifier(rawId);
+
     const { data, error } = await supabase.auth.signInWithPassword({
-      email: $("email").value.trim(),
+      email: loginEmail,
       password: $("password").value
     });
     if (error || !data?.user) {
       $("login-error").textContent = isAuth401Error(error)
-        ? "Falha de autenticação (401): verifique a chave pública do Supabase em assets/app.js ou o e-mail/senha."
-        : "Não foi possível entrar. Confira o e-mail e a senha ou fale com o administrador.";
+        ? "Falha de autenticação (401): verifique a chave pública do Supabase em assets/app.js ou o CPF/e-mail e senha."
+        : "Não foi possível entrar. Confira o CPF/e-mail e a senha ou fale com o administrador.";
       return;
     }
     await loadProfile(data.user);
@@ -935,16 +998,17 @@ if (supabase) {
 
 // --- LICENCIAMENTO DE CIDADES (EXCLUSIVO DO PROPRIETÁRIO DO PROGRAMA) ---
 function formatBrDate(isoDate) {
-  if (!isoDate) return "—";
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate).trim());
-  if (!match) return String(isoDate);
-  return `${match[3]}/${match[2]}/${match[1]}`;
+  const cleanIso = normalizeIsoDate(isoDate);
+  if (!cleanIso) return isoDate ? String(isoDate) : "—";
+  const [yyyy, mm, dd] = cleanIso.split("-");
+  return `${dd}/${mm}/${yyyy}`;
 }
 
 function getEffectiveLicenseStatus(item) {
   if (!item) return "expirada";
   if (item.status === "suspensa") return "suspensa";
-  if (item.expires_at && String(item.expires_at).slice(0, 10) < getTodayIso()) {
+  const cleanExpiry = normalizeIsoDate(item.expires_at);
+  if (cleanExpiry && cleanExpiry < getTodayIso()) {
     return "expirada";
   }
   return item.status || "ativa";
@@ -1144,9 +1208,15 @@ $("city-license-form")?.addEventListener("submit", async e => {
   const stateUf = String(raw.state_uf || "").trim().toUpperCase();
   const adminEmail = String(raw.admin_email || "").trim().toLowerCase();
   const adminPassword = String(raw.admin_password || "");
+  const cleanExpiresAt = normalizeIsoDate(raw.expires_at);
 
   if (!cityName || !stateUf || !adminEmail) {
     notice("Preencha o município, estado (UF) e e-mail do administrador da cidade.", true);
+    return;
+  }
+
+  if (!cleanExpiresAt) {
+    notice("Informe uma data de validade válida com ano de 4 dígitos (ex.: 2027-11-27).", true);
     return;
   }
 
@@ -1156,7 +1226,7 @@ $("city-license-form")?.addEventListener("submit", async e => {
   }
 
   const licenseStatus = raw.status || "ativa";
-  const isActiveMunicipality = licenseStatus === "ativa" && (!raw.expires_at || String(raw.expires_at).slice(0, 10) >= getTodayIso());
+  const isActiveMunicipality = licenseStatus === "ativa" && cleanExpiresAt >= getTodayIso();
 
   const newLicense = {
     id: `lic-${Date.now()}`,
@@ -1169,7 +1239,7 @@ $("city-license-form")?.addEventListener("submit", async e => {
     contact_name: String(raw.contact_name || "").trim() || null,
     contact_phone: String(raw.contact_phone || "").trim() || null,
     max_schools: Number(raw.max_schools) || 50,
-    expires_at: raw.expires_at,
+    expires_at: cleanExpiresAt,
     status: licenseStatus,
     notes: String(raw.notes || "").trim() || null,
     owner_email: currentAuthEmail,
@@ -1271,8 +1341,9 @@ $("cities-body")?.addEventListener("click", async e => {
     if (!target) return;
 
     const currentToday = getTodayIso();
-    const baseDateStr = target.expires_at && String(target.expires_at).slice(0, 10) > currentToday
-      ? String(target.expires_at).slice(0, 10)
+    const cleanCurrentExpiry = normalizeIsoDate(target.expires_at);
+    const baseDateStr = cleanCurrentExpiry && cleanCurrentExpiry > currentToday
+      ? cleanCurrentExpiry
       : currentToday;
     const baseDate = new Date(`${baseDateStr}T12:00:00Z`);
     baseDate.setUTCFullYear(baseDate.getUTCFullYear() + 1);
@@ -1988,7 +2059,7 @@ async function loadProfiles() {
 function fillTeacherSelect() {
   const formSchoolId = isSecretaria() ? ($("class-school")?.value || selectedSchoolId) : getEffectiveSchoolId();
   const teachers = getScopedTeachers(formSchoolId);
-  fillSelect("class-teacher", teachers, x => x.full_name || "Professor sem nome", "Não definido");
+  fillSelect("class-teacher", teachers, x => x.full_name || formatCpf(x.cpf) || "Professor sem nome", "Não definido");
 }
 
 $("class-school")?.addEventListener("change", () => {
@@ -2821,12 +2892,13 @@ function renderClasses(rows = getScopedClasses()) {
     const currentTeacher = cachedProfiles.find(p => p.id === c.teacher_id);
     const activeCount = getActiveStudentCountForClass(c.id);
     const isAee = isAeeClass(c);
+    const teacherLabel = currentTeacher?.full_name || formatCpf(currentTeacher?.cpf) || "Não definido";
     const teacherCell = canAssignTeacher
       ? `<select data-assign-teacher="${escapeHtml(c.id)}">
           <option value="">Não definido</option>
-          ${classTeachers.map(t => `<option value="${escapeHtml(t.id)}"${t.id === c.teacher_id ? " selected" : ""}>${escapeHtml(t.full_name || "Professor sem nome")}</option>`).join("")}
+          ${classTeachers.map(t => `<option value="${escapeHtml(t.id)}"${t.id === c.teacher_id ? " selected" : ""}>${escapeHtml(t.full_name || formatCpf(t.cpf) || "Professor sem nome")}</option>`).join("")}
         </select>`
-      : escapeHtml(currentTeacher?.full_name || "Não definido");
+      : escapeHtml(teacherLabel);
 
     return `<tr>
       <td>${escapeHtml(c.class_code || "—")}</td>
@@ -2920,11 +2992,14 @@ function renderUsers() {
     const escolaLabel = u.role === "secretaria"
       ? (u.schools?.name || "Rede municipal (acesso geral)")
       : (u.schools?.name || "Rede / Não vinculada");
+    const loginHint = CPF_LOGIN_ROLES.has(u.role) && u.cpf
+      ? `<br><small class="muted small">Login por CPF: ${escapeHtml(formatCpf(u.cpf))}</small>`
+      : "";
     const actionBtn = isSelf
       ? `<span class="muted small">Conta atual</span>`
       : `<button type="button" class="secondary small" data-delete-user="${escapeHtml(u.id)}" data-user-name="${escapeHtml(u.full_name || "este usuário")}">Excluir</button>`;
     return `<tr>
-      <td>${escapeHtml(u.full_name || "—")}</td>
+      <td>${escapeHtml(u.full_name || "—")}${loginHint}</td>
       <td>${escapeHtml(formatCpf(u.cpf))}</td>
       <td>${escapeHtml(roleNames[u.role] || u.role || "—")}</td>
       <td>${escapeHtml(escolaLabel)}</td>
@@ -3655,8 +3730,31 @@ $("users-body")?.addEventListener("click", async e => {
   }
 });
 
+function syncUserFormByRole() {
+  const roleVal = $("user-role-select")?.value || "gestor";
+  const usesCpfLogin = CPF_LOGIN_ROLES.has(roleVal);
+  const emailInput = $("user-email-input");
+  const emailLabel = $("user-email-label");
+
+  if (emailInput) {
+    emailInput.required = !usesCpfLogin;
+    emailInput.placeholder = usesCpfLogin
+      ? "Opcional p/ CPF; gerado automaticamente"
+      : "usuario@educacao.gov.br";
+  }
+  if (emailLabel) {
+    const textNode = Array.from(emailLabel.childNodes).find(n => n.nodeType === Node.TEXT_NODE);
+    if (textNode) {
+      textNode.textContent = usesCpfLogin ? "E-mail (opcional para CPF)" : "E-mail *";
+    }
+  }
+}
+
+$("user-role-select")?.addEventListener("change", syncUserFormByRole);
+
 const userForm = $("user-form");
 if (userForm) {
+  syncUserFormByRole();
   userForm.addEventListener("submit", async e => {
     e.preventDefault();
     if (!isSecretaria()) {
@@ -3665,9 +3763,17 @@ if (userForm) {
     }
 
     const payload = formObject(userForm);
+    const role = payload.role;
+    const usesCpfLogin = CPF_LOGIN_ROLES.has(role);
+
     const cpfCheck = validateAndNormalizeCpf(payload.cpf, "CPF");
     if (!cpfCheck.valid) {
       notice(cpfCheck.error, true);
+      return;
+    }
+
+    if (usesCpfLogin && !cpfCheck.cpf) {
+      notice("Para os perfis de Secretário escolar, Gestor escolar e Professor, informe os 11 dígitos do CPF.", true);
       return;
     }
 
@@ -3676,22 +3782,36 @@ if (userForm) {
       return;
     }
 
+    const rawEmail = String(payload.email || "").trim().toLowerCase();
+    const resolvedEmail = rawEmail || (usesCpfLogin && cpfCheck.cpf ? buildCpfAuthEmail(cpfCheck.cpf) : "");
+
+    if (!resolvedEmail) {
+      notice("Informe um e-mail válido para o usuário.", true);
+      return;
+    }
+
     const body = {
       full_name: payload.full_name?.trim(),
       cpf: cpfCheck.cpf,
-      email: payload.email?.trim().toLowerCase(),
+      email: resolvedEmail,
       password: payload.password,
-      role: payload.role,
+      role,
       school_id: payload.school_id || null,
-      municipality_id: currentProfile?.municipality_id || null
+      municipality_id: currentProfile?.municipality_id || null,
+      login_method: usesCpfLogin ? "cpf" : "email"
     };
 
     try {
       await callUserFunction(body);
       userForm.reset();
+      syncUserFormByRole();
       const effectiveId = getEffectiveSchoolId();
       if (effectiveId && $("user-school")) $("user-school").value = effectiveId;
-      notice("Usuário cadastrado com sucesso.");
+      notice(
+        usesCpfLogin
+          ? `Usuário cadastrado! Login habilitado com CPF ${formatCpf(cpfCheck.cpf)} e senha.`
+          : "Usuário cadastrado com sucesso."
+      );
       await loadProfiles();
     } catch (err) {
       console.error("Erro ao cadastrar usuário:", formatSupabaseError(err), err);
