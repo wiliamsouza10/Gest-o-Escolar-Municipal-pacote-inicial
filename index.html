@@ -223,52 +223,23 @@
         <div class="panel">
           <div class="panel-head">
             <div>
-              <h3>Acesso rápido</h3>
-              <p class="muted small">Atalhos para as rotinas principais do seu perfil.</p>
+              <h3 id="quick-access-title">Acesso rápido</h3>
+              <p id="quick-access-subtitle" class="muted small">Atalhos para as rotinas principais do seu perfil.</p>
             </div>
           </div>
-          <div class="quick-grid">
-            <button type="button" class="quick" data-goto="cadastro-aluno" data-roles="gestor,secretario_escolar">
-              <b>➕</b>
-              <strong>Cadastro de Aluno</strong>
-              <span>Registrar novo estudante na unidade</span>
-            </button>
-            <button type="button" class="quick" data-goto="gerenciar-aluno" data-roles="gestor,secretario_escolar">
-              <b>🗂</b>
-              <strong>Gerenciar Aluno</strong>
-              <span>Consultar e editar dados cadastrais</span>
-            </button>
-            <button type="button" class="quick" data-goto="transferencia-rede" data-roles="gestor,secretario_escolar">
-              <b>🔄</b>
-              <strong>Transferência na Rede</strong>
-              <span>Mover aluno entre escolas municipais</span>
-            </button>
-            <button type="button" class="quick" data-goto="transferencia-externa" data-roles="gestor,secretario_escolar">
-              <b>📤</b>
-              <strong>Transferência Externa</strong>
-              <span>Registrar saída para fora da rede</span>
-            </button>
-            <button type="button" class="quick" data-goto="turmas" data-roles="gestor,secretario_escolar">
-              <b>🧩</b>
-              <strong>Turmas</strong>
-              <span>Criar turmas e vincular professores</span>
-            </button>
-            <button type="button" class="quick" data-goto="matriculas" data-roles="gestor,secretario_escolar">
-              <b>🪪</b>
-              <strong>Matrículas</strong>
-              <span>Enturmar estudantes no ano letivo</span>
-            </button>
-            <button type="button" class="quick" data-goto="diario" data-roles="gestor,secretario_escolar,professor">
+          <div id="standard-quick-grid" class="quick-grid">
+            <button type="button" class="quick" data-goto="diario" data-roles="professor">
               <b>📘</b>
               <strong>Diário de classe</strong>
               <span>Registrar aulas e frequência</span>
             </button>
-            <button type="button" class="quick" data-goto="censo" data-roles="gestor,secretario_escolar">
-              <b>📊</b>
-              <strong>Censo Escolar</strong>
-              <span>Conferir os 21 blocos da escola</span>
+            <button type="button" class="quick" data-goto="matriz" data-roles="secretaria,professor,monitor_complementar">
+              <b>📚</b>
+              <strong>Matriz curricular</strong>
+              <span>Consultar componentes e atividades</span>
             </button>
           </div>
+          <div id="school-classes-panel-space" class="hidden"></div>
         </div>
       </section>
 
@@ -1218,4 +1189,4 @@
 
   <script type="module" src="assets/app.js"></script>
 </body>
-</htm
+</html>
