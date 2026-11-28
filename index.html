@@ -35,15 +35,15 @@
           <div>
             <p class="eyebrow">Acesso ao Sistema</p>
             <h1>Entrar</h1>
-            <p class="login-card-subbrand">Informe suas credenciais institucionais</p>
+            <p class="login-card-subbrand">Use seu CPF e senha (ou e-mail institucional)</p>
           </div>
           <div class="login-card-emblem">GE</div>
         </div>
 
         <form id="login-form" class="form-grid" style="grid-template-columns: 1fr;">
           <label>
-            E-mail institucional
-            <input type="email" id="email" required placeholder="seu.email@educacao.gov.br" autocomplete="username">
+            CPF ou E-mail institucional
+            <input type="text" id="email" required placeholder="000.000.000-00 ou seu.email@educacao.gov.br" autocomplete="username">
           </label>
           <label>
             Senha
@@ -309,7 +309,7 @@
             <label>Responsável / Secretário(a)<input type="text" name="contact_name" placeholder="Nome completo"></label>
             <label>Telefone<input type="text" name="contact_phone" placeholder="(00) 00000-0000"></label>
             <label>Limite de escolas<input type="number" name="max_schools" value="50" min="1"></label>
-            <label>Validade da licença *<input type="date" name="expires_at" required></label>
+            <label>Validade da licença *<input type="date" name="expires_at" min="2020-01-01" max="2100-12-31" required></label>
             <label>Status
               <select name="status">
                 <option value="ativa">Ativa</option>
@@ -1165,15 +1165,16 @@
           <div class="panel-head">
             <div>
               <h3>Cadastrar novo usuário</h3>
+              <p id="user-form-hint" class="muted small">Para Secretário escolar, Gestor escolar e Professor, o login será feito com CPF e Senha.</p>
             </div>
           </div>
           <form id="user-form" class="form-grid">
             <label>Nome completo *<input type="text" name="full_name" required></label>
-            <label>CPF<input type="text" name="cpf" maxlength="14" placeholder="000.000.000-00"></label>
-            <label>E-mail *<input type="email" name="email" required></label>
+            <label>CPF *<input type="text" name="cpf" id="user-cpf-input" maxlength="14" required placeholder="000.000.000-00"></label>
+            <label id="user-email-label">E-mail (opcional para CPF)<input type="email" name="email" id="user-email-input" placeholder="Opcional p/ CPF; gerado automaticamente"></label>
             <label>Senha inicial *<input type="password" name="password" required minlength="6"></label>
             <label>Perfil *
-              <select name="role" required>
+              <select name="role" id="user-role-select" required>
                 <option value="gestor">Gestor escolar</option>
                 <option value="secretario_escolar">Secretário escolar</option>
                 <option value="professor">Professor</option>
@@ -1217,4 +1218,4 @@
 
   <script type="module" src="assets/app.js"></script>
 </body>
-</html>
+</htm
