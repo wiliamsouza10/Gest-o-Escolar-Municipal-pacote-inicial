@@ -828,6 +828,108 @@
 
       <!-- PÁGINA: MATRIZ CURRICULAR -->
       <section id="page-matriz" class="page hidden">
+        <!-- UPLOAD E MIGRAÇÃO DE MATRIZ POR MODALIDADE (EXCLUSIVO SECRETARIA DE EDUCAÇÃO) -->
+        <div class="panel" id="curriculum-upload-panel" data-roles="secretaria">
+          <div class="panel-head">
+            <div>
+              <h3>Upload e migração de matriz curricular por modalidade</h3>
+              <p class="muted small">
+                Disponível exclusivamente para a <strong>Secretaria de Educação · Rede Municipal</strong>. Envie o arquivo da matriz curricular, reconheça os componentes e aplique nas escolas selecionadas.
+              </p>
+            </div>
+            <button type="button" id="curriculum-download-template" class="secondary small">Baixar modelo CSV</button>
+          </div>
+
+          <form id="curriculum-upload-form" class="form-grid">
+            <label>Modalidade de destino *
+              <select name="modality" id="curriculum-upload-modality" required>
+                <option value="">Selecione a modalidade</option>
+                <option value="Educação Infantil">Educação Infantil</option>
+                <option value="Ensino Fundamental">Ensino Fundamental</option>
+                <option value="EJA">EJA</option>
+                <option value="Educação Especial / AEE">Educação Especial / AEE</option>
+                <option value="Atividade Complementar">Atividade Complementar</option>
+              </select>
+            </label>
+
+            <label>Etapa padrão (se não vier no arquivo)
+              <select name="default_stage" id="curriculum-upload-default-stage">
+                <option value="Educação Infantil">Educação Infantil</option>
+                <option value="Ensino Fundamental I (1º ao 5º ano)">Ensino Fundamental I (1º ao 5º ano)</option>
+                <option value="Ensino Fundamental II (6º ao 9º ano)">Ensino Fundamental II (6º ao 9º ano)</option>
+                <option value="EJA">EJA</option>
+              </select>
+            </label>
+
+            <label>Aplicar nas escolas *
+              <select name="school_scope" id="curriculum-upload-school-scope" required>
+                <option value="selected">Escolas selecionadas</option>
+                <option value="all">Todas as escolas da rede municipal</option>
+              </select>
+            </label>
+
+            <div style="grid-column: 1 / -1;">
+              <label for="curriculum-file-input">Arquivo da matriz curricular (.csv, .json, .txt, .xlsx, .xls) *</label>
+              <input
+                type="file"
+                id="curriculum-file-input"
+                name="curriculum_file"
+                accept=".csv,.json,.txt,.xlsx,.xls,text/csv,application/json"
+                required
+              >
+              <p id="curriculum-selected-file-name" class="muted small" style="margin-top: 6px;">
+                Nenhum arquivo selecionado.
+              </p>
+            </div>
+
+            <div id="curriculum-schools-selector-box" class="panel-sub" style="grid-column: 1 / -1;">
+              <div class="panel-head">
+                <div>
+                  <h4>Selecionar escolas de destino</h4>
+                  <p id="curriculum-schools-selected-count" class="muted small">0 escola(s) selecionada(s).</p>
+                </div>
+                <div class="inline-controls">
+                  <input type="text" id="curriculum-school-filter" placeholder="Buscar escola por nome ou INEP...">
+                  <button type="button" id="curriculum-select-all-schools" class="secondary small">Marcar todas</button>
+                  <button type="button" id="curriculum-clear-schools" class="secondary small">Limpar seleção</button>
+                </div>
+              </div>
+              <div id="curriculum-schools-checklist" class="form-grid"></div>
+            </div>
+
+            <div style="grid-column: 1 / -1;" class="inline-controls">
+              <button type="button" id="curriculum-parse-file-btn" class="secondary">Reconhecer arquivo</button>
+              <button type="submit" id="curriculum-migrate-btn" class="primary">Migrar matriz para escolas selecionadas</button>
+            </div>
+          </form>
+
+          <div id="curriculum-upload-preview-box" class="panel-sub hidden" style="margin-top: 14px;">
+            <div class="panel-head">
+              <div>
+                <h4>Pré-visualização e reconhecimento do arquivo</h4>
+                <p id="curriculum-preview-summary" class="muted small"></p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Modalidade</th>
+                    <th>Etapa</th>
+                    <th>Componente / Atividade</th>
+                    <th>Área</th>
+                    <th>Tipo</th>
+                    <th>CH Anual</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="curriculum-preview-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <div class="panel" data-roles="secretaria,gestor">
           <div class="panel-head">
             <div>
@@ -889,6 +991,31 @@
                 </tr>
               </thead>
               <tbody id="curriculum-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- HISTÓRICO DE MIGRAÇÕES DE MATRIZ (EXCLUSIVO SECRETARIA DE EDUCAÇÃO) -->
+        <div class="panel" id="curriculum-migrations-panel" data-roles="secretaria">
+          <div class="panel-head">
+            <div>
+              <h3>Histórico de migrações de matriz curricular</h3>
+              <p class="muted small">Registro de envios e aplicações de matrizes por modalidade nas unidades escolares.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data / Hora</th>
+                  <th>Arquivo</th>
+                  <th>Modalidade</th>
+                  <th>Componentes</th>
+                  <th>Escolas contempladas</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="curriculum-migrations-body"></tbody>
             </table>
           </div>
         </div>
