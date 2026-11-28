@@ -62,11 +62,15 @@ let selectedSchoolId = "";
 let cachedSchools = [], cachedStudents = [], cachedClasses = [], cachedEnrollments = [], cachedProfiles = [], cachedLessons = [];
 let cachedCityLicenses = [];
 let cachedStudentTransfers = [];
+let cachedCurriculumMigrations = [];
+let parsedCurriculumUploadRows = [];
+let selectedCurriculumTargetSchoolIds = new Set();
 let attendanceRows = [];
 let activeLessonDetailSchoolId = null;
 let isSigningOut = false;
 
 const CURRICULUM_STORAGE_KEY = "ge_matriz_curricular_v2";
+const CURRICULUM_MIGRATIONS_STORAGE_KEY = "ge_matriz_migracoes_v1";
 const MONITORS_STORAGE_KEY = "ge_monitores_complementares_v1";
 const CENSUS_STORAGE_KEY = "ge_mapeamento_censo_v2";
 const SCHOOL_DRAFT_CENSUS_KEY = "ge_rascunho_censo_escola_v1";
@@ -342,6 +346,7 @@ let cachedCensus = [];
 function hydrateUserScopedCache() {
   draftSchoolCensusModules = loadLocalJson(getScopedStorageKey(SCHOOL_DRAFT_CENSUS_KEY), {});
   cachedCurriculum = loadLocalJson(getScopedStorageKey(CURRICULUM_STORAGE_KEY), defaultCurriculum);
+  cachedCurriculumMigrations = loadLocalJson(getScopedStorageKey(CURRICULUM_MIGRATIONS_STORAGE_KEY), []);
   cachedMonitors = loadLocalJson(getScopedStorageKey(MONITORS_STORAGE_KEY), []);
   cachedCensus = loadLocalJson(getScopedStorageKey(CENSUS_STORAGE_KEY), []);
   cachedCityLicenses = loadLocalJson(CITY_LICENSES_STORAGE_KEY, []);
@@ -603,6 +608,9 @@ function resetAppStateOnSignOut() {
   cachedLessons = [];
   cachedCityLicenses = [];
   cachedStudentTransfers = [];
+  cachedCurriculumMigrations = [];
+  parsedCurriculumUploadRows = [];
+  selectedCurriculumTargetSchoolIds.clear();
   attendanceRows = [];
   activeLessonDetailSchoolId = null;
   activeCensusModuleKey = null;
@@ -613,6 +621,7 @@ function resetAppStateOnSignOut() {
   $("school-census-module-editor")?.classList.add("hidden");
   $("census-module-editor")?.classList.add("hidden");
   $("sec-lessons-school-detail")?.classList.add("hidden");
+  $("curriculum-upload-preview-box")?.classList.add("hidden");
   $("notice")?.classList.add("hidden");
 
   $("app-view")?.classList.add("hidden");
@@ -796,6 +805,10 @@ function go(page) {
     fillMonitorSubjectSelect();
     renderCurriculum();
     renderMonitors();
+    if (isSecretaria()) {
+      renderCurriculumSchoolsChecklist();
+      renderCurriculumMigrationsHistory();
+    }
   }
   if (page === "censo" && canAccessCensus()) renderCensus();
   if (page === "escolas") renderSchoolFormCensusGrid();
@@ -2061,6 +2074,10 @@ function applySchoolScope() {
   fillSelects(scopedStudents, scopedClasses);
   renderUsers();
   renderMonitors();
+  if (isSecretaria()) {
+    renderCurriculumSchoolsChecklist();
+    renderCurriculumMigrationsHistory();
+  }
   if (canAccessCensus()) renderCensus();
   if (canAccessDiary()) loadLessons();
 }
@@ -3057,12 +3074,547 @@ function renderUsers() {
   }).join("") || '<tr><td colspan="5">Nenhum usuário cadastrado.</td></tr>';
 }
 
-// --- MATRIZ CURRICULAR ---
+// --- MATRIZ CURRICULAR, UPLOAD E MIGRAÇÃO POR MODALIDADE (EXCLUSIVO SECRETARIA) ---
 function formatRequirementLabel(type) {
   return type === "complementar_nao_obrigatoria"
     ? "Complementar (Não obrigatória)"
     : "Obrigatória";
 }
+
+function normalizeRequirementTypeValue(rawType) {
+  const val = String(rawType || "").trim().toLowerCase();
+  if (
+    val.includes("complementar") ||
+    val.includes("nao_obrigatoria") ||
+    val.includes("não obrigatória") ||
+    val.includes("nao obrigatoria") ||
+    val === "optativa"
+  ) {
+    return "complementar_nao_obrigatoria";
+  }
+  return "obrigatoria";
+}
+
+function normalizeStageValue(rawStage, fallbackStage) {
+  const clean = String(rawStage || "").trim();
+  if (!clean) return fallbackStage || "Ensino Fundamental I (1º ao 5º ano)";
+  const lower = clean.toLowerCase();
+  if (lower.includes("infantil")) return "Educação Infantil";
+  if (lower.includes("fundamental ii") || lower.includes("6º") || lower.includes("6o") || lower.includes("9º") || lower.includes("9o")) {
+    return "Ensino Fundamental II (6º ao 9º ano)";
+  }
+  if (lower.includes("fundamental i") || lower.includes("1º") || lower.includes("1o") || lower.includes("5º") || lower.includes("5o") || lower === "ensino fundamental") {
+    return "Ensino Fundamental I (1º ao 5º ano)";
+  }
+  if (lower.includes("eja")) return "EJA";
+  return clean;
+}
+
+function splitDelimitedLine(line, delimiter) {
+  const cells = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    const next = line[i + 1];
+    if (ch === '"') {
+      if (inQuotes && next === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === delimiter && !inQuotes) {
+      cells.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function detectDelimiter(headerLine) {
+  const semicolons = (headerLine.match(/;/g) || []).length;
+  const commas = (headerLine.match(/,/g) || []).length;
+  const tabs = (headerLine.match(/\t/g) || []).length;
+  if (tabs > semicolons && tabs > commas) return "\t";
+  return semicolons >= commas ? ";" : ",";
+}
+
+function mapRawRowToCurriculumItem(rawObj, selectedModality, defaultStage, index) {
+  const getField = (...keys) => {
+    for (const k of keys) {
+      if (rawObj[k] !== undefined && rawObj[k] !== null && String(rawObj[k]).trim() !== "") {
+        return String(rawObj[k]).trim();
+      }
+    }
+    return "";
+  };
+
+  const subject = getField(
+    "subject", "componente", "componente_curricular", "disciplina", "atividade", "nome", "item"
+  );
+  const modality = getField(
+    "modality", "modalidade", "modalidade_ensino", "modalidade_de_ensino"
+  ) || selectedModality;
+  const rawStage = getField(
+    "stage", "etapa", "etapa_ensino", "etapa_de_ensino", "segmento", "ano_serie"
+  );
+  const stage = normalizeStageValue(rawStage, defaultStage);
+  const area = getField(
+    "area", "area_conhecimento", "area_do_conhecimento", "eixo", "campo_experiencia"
+  ) || "Formação Geral Básica";
+  const rawReq = getField(
+    "requirement_type", "tipo", "tipo_oferta", "tipo_de_oferta", "obrigatoriedade", "natureza"
+  );
+  const requirement_type = normalizeRequirementTypeValue(rawReq);
+  const rawHours = getField(
+    "annual_hours", "ch_anual", "carga_horaria", "carga_horaria_anual", "horas", "ch"
+  );
+  const parsedHours = Number(String(rawHours || "80").replace(/[^\d.,]/g, "").replace(",", "."));
+  const annual_hours = Number.isFinite(parsedHours) && parsedHours > 0 ? Math.round(parsedHours) : 80;
+
+  const isValid = Boolean(subject);
+  return {
+    rowNumber: index + 1,
+    modality,
+    stage,
+    subject,
+    area,
+    requirement_type,
+    annual_hours,
+    isValid,
+    errorReason: isValid ? "" : "Componente / atividade ausente"
+  };
+}
+
+function parseCurriculumFileContent(fileName, contentText, selectedModality, defaultStage) {
+  const cleanText = String(contentText || "").replace(/^\uFEFF/, "").trim();
+  if (!cleanText) {
+    throw new Error("O arquivo selecionado está vazio.");
+  }
+
+  const lowerName = String(fileName || "").toLowerCase();
+  if (lowerName.endsWith(".json") || cleanText.startsWith("[") || cleanText.startsWith("{")) {
+    const parsedJson = JSON.parse(cleanText);
+    const list = Array.isArray(parsedJson)
+      ? parsedJson
+      : (Array.isArray(parsedJson?.items) ? parsedJson.items : (Array.isArray(parsedJson?.components) ? parsedJson.components : []));
+    if (!list.length) {
+      throw new Error("O JSON não contém uma lista válida de componentes curriculares.");
+    }
+    return list.map((obj, idx) => mapRawRowToCurriculumItem(obj || {}, selectedModality, defaultStage, idx));
+  }
+
+  const lines = cleanText
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(l => l.length > 0);
+
+  if (lines.length < 2) {
+    throw new Error("Informe o cabeçalho e ao menos uma linha de componente curricular.");
+  }
+
+  const delimiter = detectDelimiter(lines[0]);
+  const rawHeaders = splitDelimitedLine(lines[0], delimiter).map(h =>
+    h
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+  );
+
+  const hasKnownHeader = rawHeaders.some(h =>
+    ["subject", "componente", "componente_curricular", "disciplina", "atividade", "stage", "etapa", "modality", "modalidade"].includes(h)
+  );
+
+  const startIndex = hasKnownHeader ? 1 : 0;
+  const effectiveHeaders = hasKnownHeader
+    ? rawHeaders
+    : ["modality", "stage", "subject", "area", "requirement_type", "annual_hours"];
+
+  const items = [];
+  for (let i = startIndex; i < lines.length; i++) {
+    const cells = splitDelimitedLine(lines[i], delimiter);
+    if (cells.every(c => !c)) continue;
+    const rowObj = {};
+    effectiveHeaders.forEach((h, idx) => {
+      if (h) rowObj[h] = cells[idx] ?? "";
+    });
+    items.push(mapRawRowToCurriculumItem(rowObj, selectedModality, defaultStage, items.length));
+  }
+
+  if (!items.length) {
+    throw new Error("Nenhuma linha de componente curricular foi reconhecida no arquivo.");
+  }
+
+  return items;
+}
+
+function renderCurriculumPreview() {
+  const box = $("curriculum-upload-preview-box");
+  const summary = $("curriculum-preview-summary");
+  const body = $("curriculum-preview-body");
+  if (!box || !body) return;
+
+  if (!parsedCurriculumUploadRows.length) {
+    box.classList.add("hidden");
+    body.innerHTML = "";
+    return;
+  }
+
+  const validCount = parsedCurriculumUploadRows.filter(r => r.isValid).length;
+  const invalidCount = parsedCurriculumUploadRows.length - validCount;
+  box.classList.remove("hidden");
+
+  if (summary) {
+    summary.textContent = `${validCount} componente(s) válido(s) reconhecido(s) · ${invalidCount} inválido(s) · Total de linhas: ${parsedCurriculumUploadRows.length}.`;
+  }
+
+  body.innerHTML = parsedCurriculumUploadRows.map(row => {
+    const badge = row.isValid
+      ? `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;background:#dcfce7;color:#15803d;">Reconhecido</span>`
+      : `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;background:#fee2e2;color:#b91c1c;">${escapeHtml(row.errorReason || "Inválido")}</span>`;
+
+    return `<tr>
+      <td>${escapeHtml(String(row.rowNumber))}</td>
+      <td>${escapeHtml(row.modality || "—")}</td>
+      <td>${escapeHtml(row.stage || "—")}</td>
+      <td><strong>${escapeHtml(row.subject || "—")}</strong></td>
+      <td>${escapeHtml(row.area || "—")}</td>
+      <td>${escapeHtml(formatRequirementLabel(row.requirement_type))}</td>
+      <td>${escapeHtml(String(row.annual_hours))}h</td>
+      <td>${badge}</td>
+    </tr>`;
+  }).join("");
+}
+
+function updateCurriculumSelectedSchoolsCount() {
+  const el = $("curriculum-schools-selected-count");
+  if (!el) return;
+  const scope = $("curriculum-upload-school-scope")?.value || "selected";
+  if (scope === "all") {
+    el.textContent = `Todas as ${cachedSchools.length} escola(s) da rede municipal serão contempladas.`;
+  } else {
+    el.textContent = `${selectedCurriculumTargetSchoolIds.size} de ${cachedSchools.length} escola(s) selecionada(s).`;
+  }
+}
+
+function syncCurriculumSchoolsSelectorVisibility() {
+  const scopeBox = $("curriculum-schools-selector-box");
+  const scope = $("curriculum-upload-school-scope")?.value || "selected";
+  if (scopeBox) {
+    scopeBox.classList.toggle("hidden", scope === "all");
+  }
+  updateCurriculumSelectedSchoolsCount();
+}
+
+function renderCurriculumSchoolsChecklist() {
+  if (!isSecretaria()) return;
+  const container = $("curriculum-schools-checklist");
+  if (!container) return;
+
+  const filterTerm = String($("curriculum-school-filter")?.value || "").trim().toLowerCase();
+  const filteredSchools = cachedSchools.filter(s => {
+    if (!filterTerm) return true;
+    return (
+      String(s.name || "").toLowerCase().includes(filterTerm) ||
+      String(s.school_code || "").toLowerCase().includes(filterTerm) ||
+      String(s.inep_code || "").toLowerCase().includes(filterTerm)
+    );
+  });
+
+  if (!filteredSchools.length) {
+    container.innerHTML = '<p class="muted small" style="grid-column: 1 / -1;">Nenhuma escola encontrada com o filtro informado.</p>';
+    updateCurriculumSelectedSchoolsCount();
+    return;
+  }
+
+  container.innerHTML = filteredSchools.map(school => {
+    const checked = selectedCurriculumTargetSchoolIds.has(school.id);
+    const meta = [
+      school.school_code ? `ID ${school.school_code}` : "",
+      school.inep_code ? `INEP ${school.inep_code}` : ""
+    ].filter(Boolean).join(" · ");
+
+    return `<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #d5e0d0;border-radius:8px;background:${checked ? "#eef7ea" : "#ffffff"};cursor:pointer;">
+      <input
+        type="checkbox"
+        data-curriculum-target-school="${escapeHtml(school.id)}"
+        ${checked ? "checked" : ""}
+      >
+      <span>
+        <strong>${escapeHtml(school.name)}</strong>
+        ${meta ? `<br><small class="muted small">${escapeHtml(meta)}</small>` : ""}
+      </span>
+    </label>`;
+  }).join("");
+
+  syncCurriculumSchoolsSelectorVisibility();
+}
+
+function renderCurriculumMigrationsHistory() {
+  if (!isSecretaria() || !$("curriculum-migrations-body")) return;
+  $("curriculum-migrations-body").innerHTML = cachedCurriculumMigrations.map(m =>
+    `<tr>
+      <td>${escapeHtml(formatBrDate(m.created_at))}${m.time_label ? ` · ${escapeHtml(m.time_label)}` : ""}</td>
+      <td><strong>${escapeHtml(m.file_name || "—")}</strong></td>
+      <td>${escapeHtml(m.modality || "—")}</td>
+      <td>${formatCount(m.items_count || 0)}</td>
+      <td>${escapeHtml(m.schools_summary || "—")}</td>
+      <td>${escapeHtml(m.status || "Migrada")}</td>
+    </tr>`
+  ).join("") || '<tr><td colspan="6">Nenhuma migração de matriz curricular realizada ainda.</td></tr>';
+}
+
+async function readUploadFileAsText(file) {
+  const nameLower = String(file?.name || "").toLowerCase();
+  if (nameLower.endsWith(".xlsx") || nameLower.endsWith(".xls")) {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const decoded = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    const printableLines = decoded
+      .split(/[\r\n]+/)
+      .map(l => l.replace(/[^\x20-\x7E\u00C0-\u024F;,|\t"]/g, " ").trim())
+      .filter(l => l.includes(";") || l.includes(",") || l.includes("\t"));
+    if (printableLines.length >= 2) {
+      return printableLines.join("\n");
+    }
+    throw new Error("Para planilhas Excel (.xlsx/.xls), salve ou exporte em .CSV ou .JSON para leitura completa dos componentes.");
+  }
+  return await file.text();
+}
+
+async function recognizeSelectedCurriculumFile(showSuccessNotice = true) {
+  if (!isSecretaria()) {
+    notice("Apenas o perfil Secretaria de Educação · Rede Municipal pode realizar o upload e migração da matriz.", true);
+    return [];
+  }
+
+  const fileInput = $("curriculum-file-input");
+  const file = fileInput?.files?.[0];
+  if (!file) {
+    notice("Selecione um arquivo (.csv, .json, .txt, .xlsx, .xls) para reconhecer a matriz.", true);
+    return [];
+  }
+
+  const modality = $("curriculum-upload-modality")?.value || "Ensino Fundamental";
+  const defaultStage = $("curriculum-upload-default-stage")?.value || "Ensino Fundamental I (1º ao 5º ano)";
+
+  try {
+    const textContent = await readUploadFileAsText(file);
+    const rows = parseCurriculumFileContent(file.name, textContent, modality, defaultStage);
+    parsedCurriculumUploadRows = rows;
+    renderCurriculumPreview();
+
+    const validCount = rows.filter(r => r.isValid).length;
+    if (showSuccessNotice) {
+      notice(`Arquivo "${file.name}" reconhecido: ${validCount} componente(s) pronto(s) para migração.`);
+    }
+    return rows;
+  } catch (err) {
+    parsedCurriculumUploadRows = [];
+    renderCurriculumPreview();
+    notice(err.message || "Não foi possível reconhecer o arquivo enviado.", true);
+    return [];
+  }
+}
+
+$("curriculum-file-input")?.addEventListener("change", async () => {
+  if (!isSecretaria()) return;
+  const file = $("curriculum-file-input")?.files?.[0];
+  if ($("curriculum-selected-file-name")) {
+    $("curriculum-selected-file-name").textContent = file
+      ? `Arquivo selecionado: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`
+      : "Nenhum arquivo selecionado.";
+  }
+  parsedCurriculumUploadRows = [];
+  renderCurriculumPreview();
+  if (file) {
+    await recognizeSelectedCurriculumFile(false);
+  }
+});
+
+$("curriculum-parse-file-btn")?.addEventListener("click", async () => {
+  await recognizeSelectedCurriculumFile(true);
+});
+
+$("curriculum-upload-school-scope")?.addEventListener("change", () => {
+  syncCurriculumSchoolsSelectorVisibility();
+});
+
+$("curriculum-school-filter")?.addEventListener("input", () => {
+  renderCurriculumSchoolsChecklist();
+});
+
+$("curriculum-select-all-schools")?.addEventListener("click", () => {
+  if (!isSecretaria()) return;
+  cachedSchools.forEach(s => selectedCurriculumTargetSchoolIds.add(s.id));
+  renderCurriculumSchoolsChecklist();
+});
+
+$("curriculum-clear-schools")?.addEventListener("click", () => {
+  if (!isSecretaria()) return;
+  selectedCurriculumTargetSchoolIds.clear();
+  renderCurriculumSchoolsChecklist();
+});
+
+$("curriculum-schools-checklist")?.addEventListener("change", e => {
+  const cb = e.target.closest("[data-curriculum-target-school]");
+  if (!cb || !isSecretaria()) return;
+  const schoolId = cb.dataset.curriculumTargetSchool;
+  if (cb.checked) selectedCurriculumTargetSchoolIds.add(schoolId);
+  else selectedCurriculumTargetSchoolIds.delete(schoolId);
+  updateCurriculumSelectedSchoolsCount();
+});
+
+$("curriculum-download-template")?.addEventListener("click", () => {
+  if (!isSecretaria()) return;
+  const csvSample = [
+    "modalidade;etapa;componente;area;tipo;ch_anual",
+    "Ensino Fundamental;Ensino Fundamental I (1º ao 5º ano);Língua Portuguesa;Linguagens;obrigatoria;240",
+    "Ensino Fundamental;Ensino Fundamental I (1º ao 5º ano);Matemática;Matemática;obrigatoria;240",
+    "Ensino Fundamental;Ensino Fundamental I (1º ao 5º ano);Robótica Educacional;Atividades Complementares;complementar_nao_obrigatoria;80"
+  ].join("\n");
+
+  const blob = new Blob(["\uFEFF" + csvSample], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "modelo_matriz_curricular_modalidade.csv";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+});
+
+$("curriculum-upload-form")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!isSecretaria()) {
+    notice("Apenas o perfil Secretaria de Educação · Rede Municipal pode migrar matrizes curriculares para as escolas.", true);
+    return;
+  }
+
+  const raw = formObject(e.target);
+  const modality = String(raw.modality || $("curriculum-upload-modality")?.value || "").trim();
+  const defaultStage = String(raw.default_stage || $("curriculum-upload-default-stage")?.value || "Ensino Fundamental I (1º ao 5º ano)").trim();
+  const scope = String(raw.school_scope || $("curriculum-upload-school-scope")?.value || "selected").trim();
+
+  if (!modality) {
+    notice("Selecione a modalidade de destino antes de migrar.", true);
+    return;
+  }
+
+  const targetSchools = scope === "all"
+    ? [...cachedSchools]
+    : cachedSchools.filter(s => selectedCurriculumTargetSchoolIds.has(s.id));
+
+  if (!targetSchools.length) {
+    notice("Selecione ao menos uma escola de destino para migrar a matriz curricular.", true);
+    return;
+  }
+
+  let rowsToMigrate = parsedCurriculumUploadRows.filter(r => r.isValid);
+  if (!rowsToMigrate.length) {
+    const recognized = await recognizeSelectedCurriculumFile(false);
+    rowsToMigrate = recognized.filter(r => r.isValid);
+  }
+
+  if (!rowsToMigrate.length) {
+    notice("Nenhum componente válido encontrado no arquivo para migrar.", true);
+    return;
+  }
+
+  const submitBtn = $("curriculum-migrate-btn");
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    const nowIso = new Date().toISOString();
+    const createdItems = [];
+
+    for (const school of targetSchools) {
+      for (let idx = 0; idx < rowsToMigrate.length; idx++) {
+        const r = rowsToMigrate[idx];
+        createdItems.push({
+          id: `curr-mig-${Date.now()}-${school.id}-${idx}`,
+          stage: r.stage || defaultStage,
+          subject: r.subject,
+          area: r.area || "Formação Geral Básica",
+          modality: r.modality || modality,
+          school_id: school.id,
+          school_name: school.name,
+          requirement_type: r.requirement_type || "obrigatoria",
+          annual_hours: Number(r.annual_hours) || 80,
+          migrated_by_secretaria: true,
+          created_at: nowIso
+        });
+      }
+    }
+
+    cachedCurriculum = [...createdItems, ...cachedCurriculum];
+    saveLocalJson(getScopedStorageKey(CURRICULUM_STORAGE_KEY), cachedCurriculum);
+
+    if (supabase) {
+      try {
+        await supabase.from("curriculum_migrations").insert({
+          municipality_id: currentProfile?.municipality_id || null,
+          modality,
+          file_name: $("curriculum-file-input")?.files?.[0]?.name || "matriz.csv",
+          items_count: rowsToMigrate.length,
+          target_school_ids: targetSchools.map(s => s.id),
+          migrated_by: currentProfile?.id || null
+        });
+      } catch (dbErr) {
+        console.warn("Tabela curriculum_migrations não registrada remotamente:", formatSupabaseError(dbErr));
+      }
+    }
+
+    const schoolNamesPreview = targetSchools.map(s => s.name).slice(0, 3).join(", ");
+    const extraSchools = targetSchools.length > 3 ? ` (+${targetSchools.length - 3})` : "";
+    const schoolsSummary = scope === "all"
+      ? `Todas (${targetSchools.length} escola(s))`
+      : `${targetSchools.length} escola(s): ${schoolNamesPreview}${extraSchools}`;
+
+    const fileName = $("curriculum-file-input")?.files?.[0]?.name || "arquivo_matriz";
+    const migrationEntry = {
+      id: `mig-${Date.now()}`,
+      file_name: fileName,
+      modality,
+      items_count: rowsToMigrate.length,
+      total_entries_added: createdItems.length,
+      schools_summary: schoolsSummary,
+      target_school_ids: targetSchools.map(s => s.id),
+      status: "Migrada com sucesso",
+      created_at: nowIso,
+      time_label: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+    };
+
+    cachedCurriculumMigrations = [migrationEntry, ...cachedCurriculumMigrations];
+    saveLocalJson(getScopedStorageKey(CURRICULUM_MIGRATIONS_STORAGE_KEY), cachedCurriculumMigrations);
+
+    parsedCurriculumUploadRows = [];
+    renderCurriculumPreview();
+    if ($("curriculum-file-input")) $("curriculum-file-input").value = "";
+    if ($("curriculum-selected-file-name")) $("curriculum-selected-file-name").textContent = "Nenhum arquivo selecionado.";
+
+    fillMonitorSubjectSelect();
+    renderCurriculum();
+    renderCurriculumMigrationsHistory();
+
+    notice(
+      `Matriz de "${modality}" (${rowsToMigrate.length} componente(s)) migrada para ${targetSchools.length} escola(s) selecionada(s)!`
+    );
+  } catch (err) {
+    console.error("Erro ao migrar matriz curricular:", formatSupabaseError(err), err);
+    notice(`Não foi possível concluir a migração da matriz (${formatSupabaseError(err)}).`, true);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+});
 
 function fillMonitorSubjectSelect() {
   const select = $("monitor-subject-select");
@@ -3085,21 +3637,26 @@ function renderCurriculum() {
   if (!$("curriculum-body")) return;
   const filterStage = $("curriculum-filter-stage")?.value || "";
   const filterReq = $("curriculum-filter-requirement")?.value || "";
+  const activeSchoolFilter = isSecretaria() ? selectedSchoolId : "";
 
   const items = cachedCurriculum.filter(item => {
     const stageOk = !filterStage || item.stage === filterStage;
     const reqOk = !filterReq || (item.requirement_type || "obrigatoria") === filterReq;
-    return stageOk && reqOk;
+    const schoolOk = !activeSchoolFilter || !item.school_id || item.school_id === activeSchoolFilter;
+    return stageOk && reqOk && schoolOk;
   });
 
   const canManage = canManageCurriculumAndMonitors();
   $("curriculum-body").innerHTML = items.map(item => {
+    const schoolTag = item.school_name
+      ? `<br><small class="muted small">Escola: ${escapeHtml(item.school_name)}${item.modality ? ` · ${escapeHtml(item.modality)}` : ""}</small>`
+      : (item.modality ? `<br><small class="muted small">Modalidade: ${escapeHtml(item.modality)}</small>` : "");
     const delBtn = canManage
       ? `<button type="button" class="secondary small" data-delete-curriculum="${escapeHtml(item.id)}">Remover</button>`
       : `<span class="muted small">—</span>`;
     return `<tr>
       <td>${escapeHtml(item.stage)}</td>
-      <td>${escapeHtml(item.subject)}</td>
+      <td><strong>${escapeHtml(item.subject)}</strong>${schoolTag}</td>
       <td>${escapeHtml(item.area || "—")}</td>
       <td>${escapeHtml(formatRequirementLabel(item.requirement_type))}</td>
       <td>${escapeHtml(String(item.annual_hours))}h</td>
