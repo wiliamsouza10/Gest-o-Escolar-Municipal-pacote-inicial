@@ -11,6 +11,17 @@
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
   --accent-green: #2e6f40;
+  --login-bg-start: #fff7ed;
+  --login-bg-mid: #ffedd5;
+  --login-bg-end: #ffffff;
+  --login-orange: #f97316;
+  --login-orange-hover: #ea580c;
+  --login-orange-deep: #c2410c;
+  --login-peach-soft: #ffedd5;
+  --login-peach-tint: #fff7ed;
+  --login-border: #fed7aa;
+  --login-ink: #111827;
+  --login-muted: #4b5563;
   --danger: #b91c1c;
   --danger-bg: #fef2f2;
   --success: #15803d;
@@ -78,14 +89,15 @@ svg {
   color: rgba(255, 255, 255, 0.85);
 }
 
-/* --- TELA DE LOGIN --- */
+/* --- TELA DE LOGIN (ESQUEMA CLARO + LARANJA / PÊSSEGO) --- */
 .login-wrap {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: linear-gradient(135deg, #132219 0%, #1f3b2b 55%, #284b37 100%);
+  background: linear-gradient(135deg, var(--login-bg-start) 0%, var(--login-bg-mid) 52%, var(--login-bg-end) 100%);
+  color: var(--login-ink);
 }
 
 .login-stage {
@@ -94,13 +106,14 @@ svg {
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
   background: var(--surface);
+  border: 1px solid var(--login-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 24px 60px rgba(234, 88, 12, 0.14);
 }
 
 .login-visual {
-  background: linear-gradient(160deg, #1b3626 0%, #2c5e3f 100%);
+  background: linear-gradient(160deg, var(--login-orange) 0%, var(--login-orange-hover) 100%);
   color: #ffffff;
   padding: 36px;
   display: flex;
@@ -108,6 +121,15 @@ svg {
   justify-content: space-between;
   gap: 24px;
   min-width: 0;
+}
+
+.login-visual .eyebrow.light {
+  color: var(--login-peach-soft);
+}
+
+.login-visual .brand-mark {
+  background: var(--login-peach-soft);
+  color: var(--login-orange-deep);
 }
 
 .login-hero-badge {
@@ -124,28 +146,35 @@ svg {
 
 .login-system-meta span {
   font-size: 0.85rem;
-  opacity: 0.82;
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .login-hero-title {
   margin: 6px 0 10px;
   font-size: 1.75rem;
   line-height: 1.2;
+  color: #ffffff;
 }
 
 .login-hero-copy {
   margin: 0;
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(255, 255, 255, 0.94);
   font-size: 0.96rem;
 }
 
 .login-card {
+  background: var(--surface);
+  color: var(--login-ink);
   padding: 36px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 14px;
   min-width: 0;
+}
+
+.login-card .eyebrow {
+  color: var(--login-orange-hover);
 }
 
 .login-card-header {
@@ -158,15 +187,16 @@ svg {
 .login-card-subbrand {
   margin: 0;
   font-size: 0.88rem;
-  color: var(--muted);
+  color: var(--login-muted);
 }
 
 .login-card-emblem {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: #eaf4ed;
-  color: var(--accent-green);
+  background: var(--login-peach-soft);
+  color: var(--login-orange-hover);
+  border: 1px solid var(--login-border);
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -177,6 +207,39 @@ svg {
 .login-card h1 {
   margin: 0;
   font-size: 1.5rem;
+  color: var(--login-ink);
+}
+
+.login-card label {
+  color: var(--login-ink);
+}
+
+.login-card .muted,
+.login-card .tiny {
+  color: var(--login-muted);
+}
+
+.login-card input,
+.login-card select {
+  background: var(--login-peach-tint);
+  border-color: var(--login-border);
+  color: var(--login-ink);
+}
+
+.login-card input:focus,
+.login-card select:focus {
+  background: #ffffff;
+  border-color: var(--login-orange);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18);
+}
+
+.login-card button.primary {
+  background: var(--login-orange);
+  color: #ffffff;
+}
+
+.login-card button.primary:hover {
+  background: var(--login-orange-hover);
 }
 
 .brand-mark {
