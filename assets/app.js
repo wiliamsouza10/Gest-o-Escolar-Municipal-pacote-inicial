@@ -1538,6 +1538,53 @@ function getActiveStudentCountForClass(classId) {
   return activeStudentIds.size;
 }
 
+function renderSchoolClassesQuickSpace(scopedClasses = getScopedClasses()) {
+  const standardGrid = $("standard-quick-grid");
+  const classesSpace = $("school-classes-panel-space");
+  const titleEl = $("quick-access-title");
+  const subtitleEl = $("quick-access-subtitle");
+
+  if (!standardGrid || !classesSpace) return;
+
+  if (!isSchoolUnitProfile()) {
+    standardGrid.classList.remove("hidden");
+    classesSpace.classList.add("hidden");
+    classesSpace.innerHTML = "";
+    if (titleEl) titleEl.textContent = "Acesso rápido";
+    if (subtitleEl) subtitleEl.textContent = "Atalhos para as rotinas principais do seu perfil.";
+    return;
+  }
+
+  standardGrid.classList.add("hidden");
+  classesSpace.classList.remove("hidden");
+  if (titleEl) titleEl.textContent = "Turmas da escola";
+  if (subtitleEl) subtitleEl.textContent = "";
+
+  if (!scopedClasses.length) {
+    classesSpace.innerHTML = "";
+    return;
+  }
+
+  classesSpace.innerHTML = `<div class="quick-grid">` + scopedClasses.map(cls => {
+    const activeCount = getActiveStudentCountForClass(cls.id);
+    const tipo = isAeeClass(cls) ? "AEE" : "Regular";
+    const details = [cls.grade_level, cls.shift, tipo, `${activeCount} aluno(s)`]
+      .filter(Boolean)
+      .join(" · ");
+    const codeBadge = cls.class_code ? `[${cls.class_code}] ` : "";
+
+    return `<button type="button" class="quick" data-goto="turmas">
+      <b>🧩</b>
+      <strong>${escapeHtml(codeBadge + (cls.name || "Turma"))}</strong>
+      <span>${escapeHtml(details)}</span>
+    </button>`;
+  }).join("") + `</div>`;
+
+  classesSpace.querySelectorAll("[data-goto]").forEach(btn => {
+    btn.addEventListener("click", () => go(btn.dataset.goto));
+  });
+}
+
 function computeSecretariaGeneralReport() {
   const registeredSchoolIds = new Set(cachedSchools.map(s => s.id).filter(Boolean));
   const studentsInRegisteredSchools = cachedStudents.filter(
@@ -1963,6 +2010,8 @@ function applySchoolScope() {
   const scopedStudents = getScopedStudents();
   const scopedClasses = getScopedClasses();
   const scopedEnrollments = getScopedEnrollments();
+
+  renderSchoolClassesQuickSpace(scopedClasses);
 
   const activeEnrollments = scopedEnrollments.filter(e => e.status === "ativa");
   const activeStudentIds = new Set(
