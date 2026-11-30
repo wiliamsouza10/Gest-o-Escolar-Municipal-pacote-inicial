@@ -69,6 +69,11 @@ let attendanceRows = [];
 let activeLessonDetailSchoolId = null;
 let isSigningOut = false;
 
+// Estado da visualização isolada de turma para Secretário Escolar e Gestor Escolar
+let activeFocusedClassId = null;
+let activeFocusedClassTab = "inicio";
+let activeFocusedClassJustifications = [];
+
 const CURRICULUM_STORAGE_KEY = "ge_matriz_curricular_v2";
 const CURRICULUM_MIGRATIONS_STORAGE_KEY = "ge_matriz_migracoes_v1";
 const MONITORS_STORAGE_KEY = "ge_monitores_complementares_v1";
@@ -76,6 +81,7 @@ const CENSUS_STORAGE_KEY = "ge_mapeamento_censo_v2";
 const SCHOOL_DRAFT_CENSUS_KEY = "ge_rascunho_censo_escola_v1";
 const CITY_LICENSES_STORAGE_KEY = "ge_licencas_cidades_v1";
 const STUDENT_TRANSFERS_STORAGE_KEY = "ge_transferencias_alunos_v1";
+const JUSTIFICATIONS_STORAGE_KEY = "ge_justificativas_turma_v1";
 
 const STUDENT_MENU_PAGES = new Set([
   "cadastro-aluno",
@@ -354,6 +360,7 @@ function hydrateUserScopedCache() {
   cachedCensus = loadLocalJson(getScopedStorageKey(CENSUS_STORAGE_KEY), []);
   cachedCityLicenses = loadLocalJson(CITY_LICENSES_STORAGE_KEY, []);
   cachedStudentTransfers = loadLocalJson(getScopedStorageKey(STUDENT_TRANSFERS_STORAGE_KEY), []);
+  activeFocusedClassJustifications = loadLocalJson(getScopedStorageKey(JUSTIFICATIONS_STORAGE_KEY), []);
 }
 
 const $ = (id) => document.getElementById(id);
@@ -482,6 +489,10 @@ function isSchoolUnitProfile() {
   return ["gestor", "secretario_escolar"].includes(currentProfile?.role);
 }
 
+function canOpenIsolatedClassView() {
+  return isSchoolUnitProfile();
+}
+
 function hasBoundSchoolUnit() {
   return Boolean(currentProfile?.school_id);
 }
@@ -599,7 +610,743 @@ function setSidebarStudentDropdownOpen(open) {
   toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
+function ensureFocusedClassViewDom() {
+  let host = $("isolated-class-view");
+  if (host) return host;
+
+  const mainEl = document.querySelector("main") || document.body;
+  host = document.createElement("section");
+  host.id = "isolated-class-view";
+  host.className = "page hidden";
+  host.innerHTML = `<div id="isolated-class-root"></div>`;
+  mainEl.appendChild(host);
+  return host;
+}
+
+function closeFocusedClassView(targetPage = "inicio") {
+  activeFocusedClassId = null;
+  activeFocusedClassTab = "inicio";
+  const host = $("isolated-class-view");
+  if (host) {
+    host.classList.add("hidden");
+    host.innerHTML = `<div id="isolated-class-root"></div>`;
+  }
+  document.querySelector(".sidebar")?.classList.remove("hidden");
+  document.querySelector(".topbar")?.classList.remove("hidden");
+  if (targetPage) {
+    go(targetPage);
+  }
+}
+
+function getFocusedClassEntity() {
+  if (!activeFocusedClassId) return null;
+  return cachedClasses.find(c => c.id === activeFocusedClassId) || null;
+}
+
+function getFocusedClassStudents(cls) {
+  if (!cls) return [];
+  const activeEnrollments = cachedEnrollments.filter(
+    en => en.class_id === cls.id && en.status !== "cancelada"
+  );
+  const seenIds = new Set();
+  const rows = [];
+
+  for (const en of activeEnrollments) {
+    if (!en.student_id || seenIds.has(en.student_id)) continue;
+    seenIds.add(en.student_id);
+    const stu = cachedStudents.find(s => s.id === en.student_id);
+    if (stu) {
+      rows.push({
+        student: stu,
+        enrollment: en
+      });
+    }
+  }
+
+  for (const stu of cachedStudents) {
+    if (stu.class_id === cls.id && !seenIds.has(stu.id)) {
+      seenIds.add(stu.id);
+      rows.push({
+        student: stu,
+        enrollment: {
+          id: `stu-${stu.id}`,
+          student_id: stu.id,
+          class_id: cls.id,
+          school_year: cls.school_year || new Date().getFullYear(),
+          status: "ativa",
+          created_at: stu.created_at
+        }
+      });
+    }
+  }
+
+  return rows.sort((a, b) =>
+    String(a.student.full_name || "").localeCompare(String(b.student.full_name || ""), "pt-BR")
+  );
+}
+
+function renderFocusedClassView() {
+  if (!canOpenIsolatedClassView() || !activeFocusedClassId) {
+    closeFocusedClassView(null);
+    return;
+  }
+
+  const cls = getFocusedClassEntity();
+  if (!cls) {
+    closeFocusedClassView("inicio");
+    return;
+  }
+
+  const host = ensureFocusedClassViewDom();
+  const root = $("isolated-class-root") || host;
+
+  document.querySelectorAll(".page").forEach(p => {
+    if (p !== host) p.classList.add("hidden");
+  });
+  host.classList.remove("hidden");
+  document.querySelector(".sidebar")?.classList.add("hidden");
+  document.querySelector(".topbar")?.classList.add("hidden");
+
+  const school = cachedSchools.find(s => s.id === cls.school_id) || getActiveSchool();
+  const schoolName = school?.name || cls.schools?.name || "Unidade Escolar";
+  const classCode = cls.class_code || "—";
+  const gradeLabel = [cls.grade_level, cls.shift].filter(Boolean).join(" - ").toUpperCase() || "TURMA";
+  const classTitleUpper = String(cls.name || "TURMA").toUpperCase();
+  const statusLabel = cls.status === "fechada" ? "Fechada" : "Aberta";
+
+  const enrolledItems = getFocusedClassStudents(cls);
+  const totalUniqueStudents = enrolledItems.length;
+  const activeStudentsCount = enrolledItems.filter(item => item.enrollment?.status === "ativa").length;
+  const linkedTeachers = cachedProfiles.filter(
+    p => p.role === "professor" && (p.id === cls.teacher_id || p.school_id === cls.school_id)
+  );
+  const linkedMonitors = cachedMonitors.filter(
+    m => !m.school_id || m.school_id === cls.school_id
+  );
+
+  let maleCount = 0;
+  let femaleCount = 0;
+  let otherSexCount = 0;
+  for (const item of enrolledItems) {
+    const sexRaw = String(item.student?.gender || item.student?.sex || item.student?.sexo || "").trim().toLowerCase();
+    if (sexRaw.startsWith("m") || sexRaw === "masculino") maleCount += 1;
+    else if (sexRaw.startsWith("f") || sexRaw === "feminino") femaleCount += 1;
+    else otherSexCount += 1;
+  }
+  const sexTotal = Math.max(1, maleCount + femaleCount + otherSexCount);
+  const femalePct = femaleCount > 0 ? Math.round((femaleCount / sexTotal) * 1000) / 10 : (totalUniqueStudents > 0 ? 50 : 0);
+  const malePct = maleCount > 0 ? Math.round((maleCount / sexTotal) * 1000) / 10 : 0;
+
+  const classCurriculum = cachedCurriculum.filter(
+    item => !item.school_id || item.school_id === cls.school_id
+  );
+  const classLessons = cachedLessons.filter(l => l.class_id === cls.id);
+  const classJustifications = activeFocusedClassJustifications.filter(j => j.class_id === cls.id);
+
+  const searchTerm = String($("fclass-student-search")?.value || "").trim().toLowerCase();
+  const searchDigits = normalizeCpf(searchTerm);
+  const perPage = Number($("fclass-student-per-page")?.value) || 50;
+
+  const filteredStudents = enrolledItems.filter(item => {
+    if (!searchTerm) return true;
+    const stu = item.student || {};
+    const nameMatch = String(stu.full_name || "").toLowerCase().includes(searchTerm);
+    const codeMatch = String(stu.student_code || stu.id || "").toLowerCase().includes(searchTerm);
+    const inepMatch = String(stu.inep_code || stu.codigo_inep || "").toLowerCase().includes(searchTerm);
+    const cpfMatch = searchDigits && normalizeCpf(stu.cpf).includes(searchDigits);
+    return nameMatch || codeMatch || inepMatch || cpfMatch;
+  }).slice(0, perPage);
+
+  const menuConfig = [
+    { id: "inicio", label: "Início", icon: "⌂", section: "CONFIGURAÇÕES TURMA" },
+    { id: "censo", label: "Censo", icon: "▤", section: "CONFIGURAÇÕES TURMA" },
+    { id: "alunos", label: "Gerenciar Alunos", icon: "⚡", section: "CONFIGURAÇÕES TURMA" },
+    { id: "professores", label: "Gerenciar Professores", icon: "◎", section: "CONFIGURAÇÕES TURMA" },
+    { id: "monitores", label: "Gerenciar Monitores", icon: "◈", section: "CONFIGURAÇÕES TURMA" },
+    { id: "sorteio", label: "Sorteio Eletrônico", icon: "⇄", section: "CONFIGURAÇÕES TURMA" },
+    { id: "diario", label: "Registro Diário de Aulas", icon: "◎", section: "ACOMPANHAMENTO" },
+    { id: "justificativas", label: "Justificativas Registradas", icon: "ⓘ", section: "ACOMPANHAMENTO" }
+  ];
+
+  const renderLeftMenuButton = (item) => {
+    const active = activeFocusedClassTab === item.id;
+    return `<button
+      type="button"
+      data-fclass-tab="${escapeHtml(item.id)}"
+      style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;margin-bottom:6px;border-radius:6px;border:${active ? "1px solid #1e6fa3" : "1px solid #e2e8f0"};background:${active ? "#eef6fc" : "#f8fafc"};color:${active ? "#0f4c81" : "#334155"};font-weight:${active ? "700" : "500"};font-size:0.86rem;cursor:pointer;text-align:left;">
+      <span style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:0.95rem;">${escapeHtml(item.icon)}</span>
+        <span>${escapeHtml(item.label)}</span>
+      </span>
+      <span style="color:#94a3b8;font-size:0.85rem;">&rsaquo;</span>
+    </button>`;
+  };
+
+  const studentsRowsHtml = filteredStudents.map((item, idx) => {
+    const stu = item.student || {};
+    const enr = item.enrollment || {};
+    const stuCode = stu.student_code || stu.codigo || String(1800 + idx + 1);
+    const inepCode = stu.inep_code || stu.codigo_inep || "Não informado";
+    const enrollDate = enr.created_at ? formatBrDate(enr.created_at) : (stu.created_at ? formatBrDate(stu.created_at) : "—");
+    const matCode = String(enr.id || "").replace(/\D/g, "").slice(-5) || String(15000 + idx + 1);
+    const initials = String(stu.full_name || "A").split(" ").filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
+    const isActive = enr.status === "ativa";
+
+    return `<tr style="border-bottom:1px solid #e2e8f0;background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"};">
+      <td style="padding:10px 8px;vertical-align:top;color:#475569;font-weight:600;">${idx + 1}</td>
+      <td style="padding:10px 8px;vertical-align:top;font-size:0.78rem;line-height:1.45;color:#334155;">
+        <div><strong>Cód.</strong> ${escapeHtml(stuCode)} <span style="color:#0284c7;">●</span></div>
+        <div><strong>INEP:</strong> ${escapeHtml(inepCode)}</div>
+        <button type="button" data-fclass-remove-student="${escapeHtml(stu.id)}" style="margin-top:4px;padding:0;border:none;background:none;color:#dc2626;font-size:0.75rem;cursor:pointer;font-weight:600;">&times; Exc. Mat.</button>
+        <div style="margin-top:6px;">
+          <button type="button" data-fclass-manage-enrollment="${escapeHtml(stu.id)}" style="background:#0d9488;color:#ffffff;border:none;border-radius:4px;padding:4px 8px;font-size:0.72rem;font-weight:600;cursor:pointer;">
+            &#10003; Gerenciar matrícula ${escapeHtml(matCode)}
+          </button>
+        </div>
+      </td>
+      <td style="padding:10px 8px;vertical-align:top;">
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <div style="width:42px;height:48px;border-radius:4px;background:#e2e8f0;color:#334155;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.85rem;flex-shrink:0;">
+            ${escapeHtml(initials)}
+          </div>
+          <div style="font-size:0.78rem;line-height:1.45;">
+            <button type="button" data-fclass-student-sheet="${escapeHtml(stu.id)}" style="padding:0;border:none;background:none;color:#0284c7;font-weight:700;font-size:0.86rem;cursor:pointer;text-align:left;">
+              ${escapeHtml(stu.full_name || "Estudante")}
+            </button>
+            <div style="color:#64748b;">Dt. Matrícula: ${escapeHtml(enrollDate)}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center;">
+              <button type="button" data-fclass-print-student="${escapeHtml(stu.id)}" style="padding:0;border:none;background:none;color:#0284c7;font-size:0.74rem;cursor:pointer;">Imp. Ficha</button>
+              <span style="display:inline-block;padding:1px 7px;border-radius:4px;font-size:0.7rem;font-weight:700;background:${isActive ? "#0284c7" : "#64748b"};color:#ffffff;">
+                ${isActive ? "Matriculado" : escapeHtml(enr.status || "Ativo")}
+              </span>
+              <span style="display:inline-block;padding:1px 6px;border-radius:4px;font-size:0.7rem;font-weight:600;background:#e2e8f0;color:#334155;">
+                &#128203; Informe Saúde
+              </span>
+            </div>
+          </div>
+        </div>
+      </td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="3" style="padding:16px;text-align:center;color:#64748b;">Nenhum aluno encontrado nesta turma.</td></tr>`;
+
+  let centerContentHtml = "";
+  if (activeFocusedClassTab === "inicio") {
+    centerContentHtml = `
+      <div style="background:#d9edf7;color:#31708f;border:1px solid #bce8f1;border-radius:6px;padding:10px 14px;font-size:0.84rem;margin-bottom:14px;">
+        Mantenha os dados de sua turma atualizados
+      </div>
+      <div style="border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;overflow:hidden;">
+        <div style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:10px 14px;font-weight:700;font-size:0.86rem;color:#334155;display:flex;align-items:center;gap:8px;">
+          <span>&#9783;</span>
+          <span>ALUNOS</span>
+        </div>
+        <div style="padding:12px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #f1f5f9;font-size:0.8rem;color:#475569;">
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;">
+            <span>Mostrar</span>
+            <select id="fclass-student-per-page" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:4px;background:#ffffff;">
+              <option value="10"${perPage === 10 ? " selected" : ""}>10</option>
+              <option value="25"${perPage === 25 ? " selected" : ""}>25</option>
+              <option value="50"${perPage === 50 ? " selected" : ""}>50</option>
+            </select>
+            <span>por página</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;">
+            <span>Localizar:</span>
+            <input id="fclass-student-search" type="search" value="${escapeHtml(searchTerm)}" placeholder="Search..." style="padding:5px 10px;border:1px solid #cbd5e1;border-radius:4px;min-width:170px;">
+          </label>
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;">
+            <thead>
+              <tr style="border-bottom:1px solid #cbd5e1;background:#ffffff;font-size:0.78rem;color:#334155;">
+                <th style="padding:8px;text-align:left;width:44px;">#</th>
+                <th style="padding:8px;text-align:left;">Dados</th>
+                <th style="padding:8px;text-align:left;">Aluno</th>
+              </tr>
+            </thead>
+            <tbody>${studentsRowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } else if (activeFocusedClassTab === "censo") {
+    centerContentHtml = `
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:16px;background:#ffffff;">
+        <h3 style="margin:0 0 10px;font-size:1rem;color:#0f4c81;">Dados do Censo Escolar da Turma</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:0.84rem;margin-bottom:14px;">
+          <div><strong>Modalidade:</strong> ${escapeHtml(cls.modality || "Regular")}</div>
+          <div><strong>Etapa:</strong> ${escapeHtml(cls.grade_level || "—")}</div>
+          <div><strong>Mediação:</strong> ${escapeHtml(cls.mediation_type || "Presencial")}</div>
+          <div><strong>Atendimento AEE:</strong> ${escapeHtml(cls.aee_service || "Não")}</div>
+          <div><strong>Horário:</strong> ${escapeHtml(formatSchedule(cls.start_time, cls.end_time))}</div>
+          <div><strong>Ano Letivo:</strong> ${escapeHtml(String(cls.school_year || new Date().getFullYear()))}</div>
+        </div>
+        <button type="button" data-fclass-open-full-census="1" style="background:#0284c7;color:#ffffff;border:none;border-radius:6px;padding:8px 14px;font-size:0.82rem;font-weight:600;cursor:pointer;">
+          Abrir Mapeamento Completo do Censo
+        </button>
+      </div>
+    `;
+  } else if (activeFocusedClassTab === "alunos") {
+    centerContentHtml = `
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:16px;background:#ffffff;">
+        <h3 style="margin:0 0 10px;font-size:1rem;color:#0f4c81;">Gerenciar Alunos da Turma (${activeStudentsCount} ativo(s))</h3>
+        <form id="fclass-quick-enroll-form" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <select id="fclass-enroll-student-select" style="flex:1;min-width:220px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+            <option value="">Selecione um aluno da unidade para enturmar...</option>
+            ${cachedStudents
+              .filter(s => s.school_id === cls.school_id && !enrolledItems.some(e => e.student.id === s.id))
+              .map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.full_name)}</option>`)
+              .join("")}
+          </select>
+          <button type="submit" style="background:#0d9488;color:#ffffff;border:none;border-radius:6px;padding:8px 14px;font-size:0.82rem;font-weight:600;cursor:pointer;">
+            Enturmar nesta turma
+          </button>
+        </form>
+        <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+          <thead>
+            <tr style="border-bottom:1px solid #cbd5e1;text-align:left;">
+              <th style="padding:8px;">Aluno</th>
+              <th style="padding:8px;">CPF</th>
+              <th style="padding:8px;">Situação</th>
+              <th style="padding:8px;">Ação</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${enrolledItems.map(item => `
+              <tr style="border-bottom:1px solid #e2e8f0;">
+                <td style="padding:8px;"><strong>${escapeHtml(item.student.full_name)}</strong></td>
+                <td style="padding:8px;">${escapeHtml(formatCpf(item.student.cpf))}</td>
+                <td style="padding:8px;">${escapeHtml(item.enrollment?.status || "ativa")}</td>
+                <td style="padding:8px;"><button type="button" data-fclass-remove-student="${escapeHtml(item.student.id)}" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:4px 8px;font-size:0.76rem;cursor:pointer;">Remover matrícula</button></td>
+              </tr>
+            `).join("") || `<tr><td colspan="4" style="padding:10px;color:#64748b;">Nenhum aluno matriculado.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (activeFocusedClassTab === "professores") {
+    centerContentHtml = `
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:16px;background:#ffffff;">
+        <h3 style="margin:0 0 10px;font-size:1rem;color:#0f4c81;">Gerenciar Professores da Turma</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <select id="fclass-teacher-select" style="flex:1;min-width:220px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+            <option value="">Sem professor regente definido</option>
+            ${getScopedTeachers(cls.school_id).map(t => `<option value="${escapeHtml(t.id)}"${t.id === cls.teacher_id ? " selected" : ""}>${escapeHtml(t.full_name || formatCpf(t.cpf) || "Professor")}</option>`).join("")}
+          </select>
+          <button type="button" id="fclass-save-teacher-btn" style="background:#0284c7;color:#ffffff;border:none;border-radius:6px;padding:8px 14px;font-size:0.82rem;font-weight:600;cursor:pointer;">
+            Salvar Professor da Turma
+          </button>
+        </div>
+        <ul style="margin:0;padding-left:18px;font-size:0.84rem;color:#334155;">
+          ${linkedTeachers.map(t => `<li style="margin-bottom:6px;"><strong>${escapeHtml(t.full_name || "Professor")}</strong> · ${escapeHtml(formatCpf(t.cpf))}${t.id === cls.teacher_id ? " (Regente da turma)" : ""}</li>`).join("") || "<li>Nenhum professor encontrado.</li>"}
+        </ul>
+      </div>
+    `;
+  } else if (activeFocusedClassTab === "monitores") {
+    centerContentHtml = `
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:16px;background:#ffffff;">
+        <h3 style="margin:0 0 10px;font-size:1rem;color:#0f4c81;">Gerenciar Monitores da Turma</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+          <thead>
+            <tr style="border-bottom:1px solid #cbd5e1;text-align:left;">
+              <th style="padding:8px;">Monitor</th>
+              <th style="padding:8px;">Atividade</th>
+              <th style="padding:8px;">Etapa</th>
+              <th style="padding:8px;">Carga</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${linkedMonitors.map(m => `
+              <tr style="border-bottom:1px solid #e2e8f0;">
+                <td style="padding:8px;"><strong>${escapeHtml(m.monitor_name)}</strong></td>
+                <td style="padding:8px;">${escapeHtml(m.subject)}</td>
+                <td style="padding:8px;">${escapeHtml(m.stage)}</td>
+                <td style="padding:8px;">${escapeHtml(String(m.weekly_hours))}h/sem</td>
+              </tr>
+            `).join("") || `<tr><td colspan="4" style="padding:10px;color:#64748b;">Nenhum monitor vinculado a esta unidade.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (activeFocusedClassTab === "sorteio") {
+    centerContentHtml = `
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:16px;background:#ffffff;">
+        <h3 style="margin:0 0 10px;font-size:1rem;color:#0f4c81;">Sorteio Eletrônico da Turma</h3>
+        <p style="font-size:0.84rem;color:#475569;margin:0 0 12px;">Realize o sorteio aleatório entre os ${enrolledItems.length} estudante(s) desta turma.</p>
+        <button type="button" id="fclass-draw-student-btn" style="background:#0284c7;color:#ffffff;border:none;border-radius:6px;padding:8px 16px;font-size:0.84rem;font-weight:700;cursor:pointer;">
+          Sortear Estudante
+        </button>
+        <div id="fclass-draw-result" style="margin-top:14px;padding:12px;border-radius:6px;background:#f0f9ff;border:1px solid #bae6fd;color:#0369a1;font-weight:700;font-size:0.95rem;">
+          Clique em "Sortear Estudante" para exibir o resultado.
+        </div>
+      </div>
+    `;
+  } else if (activeFocusedClassTab === "diario") {
+    centerContentHtml = `
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:16px;background:#ffffff;">
+        <h3 style="margin:0 0 10px;font-size:1rem;color:#0f4c81;">Registro Diário de Aulas — ${escapeHtml(cls.name)}</h3>
+        <form id="fclass-lesson-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px;">
+          <input type="date" name="lesson_date" value="${escapeHtml(getTodayIso())}" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+          <input type="text" name="subject" placeholder="Disciplina / Componente" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+          <input type="text" name="content" placeholder="Conteúdo ministrado" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+          <button type="submit" style="background:#0284c7;color:#ffffff;border:none;border-radius:6px;padding:8px 12px;font-size:0.82rem;font-weight:600;cursor:pointer;">Registrar Aula</button>
+        </form>
+        <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+          <thead>
+            <tr style="border-bottom:1px solid #cbd5e1;text-align:left;">
+              <th style="padding:8px;">Data</th>
+              <th style="padding:8px;">Disciplina</th>
+              <th style="padding:8px;">Conteúdo</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${classLessons.map(l => `
+              <tr style="border-bottom:1px solid #e2e8f0;">
+                <td style="padding:8px;">${escapeHtml(formatBrDate(l.lesson_date))}</td>
+                <td style="padding:8px;"><strong>${escapeHtml(l.subject || "—")}</strong></td>
+                <td style="padding:8px;">${escapeHtml(l.content || "—")}</td>
+              </tr>
+            `).join("") || `<tr><td colspan="3" style="padding:10px;color:#64748b;">Nenhuma aula registrada para esta turma.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (activeFocusedClassTab === "justificativas") {
+    centerContentHtml = `
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:16px;background:#ffffff;">
+        <h3 style="margin:0 0 10px;font-size:1rem;color:#0f4c81;">Justificativas Registradas — ${escapeHtml(cls.name)}</h3>
+        <form id="fclass-justification-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px;">
+          <select name="student_id" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+            <option value="">Selecione o aluno</option>
+            ${enrolledItems.map(item => `<option value="${escapeHtml(item.student.id)}">${escapeHtml(item.student.full_name)}</option>`).join("")}
+          </select>
+          <input type="date" name="absence_date" value="${escapeHtml(getTodayIso())}" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+          <input type="text" name="reason" placeholder="Motivo / Atestado / Justificativa" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+          <button type="submit" style="background:#0284c7;color:#ffffff;border:none;border-radius:6px;padding:8px 12px;font-size:0.82rem;font-weight:600;cursor:pointer;">Salvar Justificativa</button>
+        </form>
+        <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+          <thead>
+            <tr style="border-bottom:1px solid #cbd5e1;text-align:left;">
+              <th style="padding:8px;">Data</th>
+              <th style="padding:8px;">Aluno</th>
+              <th style="padding:8px;">Justificativa</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${classJustifications.map(j => `
+              <tr style="border-bottom:1px solid #e2e8f0;">
+                <td style="padding:8px;">${escapeHtml(formatBrDate(j.absence_date))}</td>
+                <td style="padding:8px;"><strong>${escapeHtml(j.student_name || "—")}</strong></td>
+                <td style="padding:8px;">${escapeHtml(j.reason || "—")}</td>
+              </tr>
+            `).join("") || `<tr><td colspan="3" style="padding:10px;color:#64748b;">Nenhuma justificativa registrada para esta turma.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  root.innerHTML = `
+    <div style="background:#cbd5e1;padding:12px;border-radius:8px;">
+      <div style="background:#ffffff;border-radius:6px;padding:20px 24px;box-shadow:0 2px 8px rgba(15,23,42,0.08);">
+        <div style="text-align:center;border-bottom:1px solid #e2e8f0;padding-bottom:14px;margin-bottom:16px;">
+          <h1 style="margin:0;font-size:1.5rem;font-weight:500;color:#0284c7;letter-spacing:0.02em;">${escapeHtml(classTitleUpper)}</h1>
+          <div style="margin-top:6px;font-size:0.82rem;font-weight:700;color:#334155;display:inline-flex;align-items:center;gap:6px;">
+            <span>${escapeHtml(gradeLabel)} /</span>
+            <span style="background:#38bdf8;color:#ffffff;padding:2px 8px;border-radius:4px;font-size:0.74rem;">${escapeHtml(statusLabel)}</span>
+          </div>
+          <div style="margin-top:8px;font-size:0.82rem;color:#0284c7;">
+            <button type="button" id="fclass-back-inicio" style="background:none;border:none;color:#0284c7;cursor:pointer;padding:0;font-size:0.82rem;">Painel Inicial</button>
+            <span style="color:#94a3b8;margin:0 4px;">/</span>
+            <button type="button" id="fclass-back-school" style="background:none;border:none;color:#0284c7;cursor:pointer;padding:0;font-size:0.82rem;">${escapeHtml(schoolName)}</button>
+            <span style="color:#94a3b8;margin:0 4px;">/</span>
+            <span style="color:#64748b;">Painel Turma Cód.${escapeHtml(classCode)}</span>
+            <span style="color:#94a3b8;margin:0 4px;">/</span>
+          </div>
+        </div>
+
+        <details style="border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;margin-bottom:18px;">
+          <summary style="padding:10px 14px;cursor:pointer;font-weight:700;font-size:0.82rem;color:#0f4c81;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+            <span>&#128202; DISCIPLINAS &amp; CARGA HORÁRIA &#9662;</span>
+            <span style="background:#ea580c;color:#ffffff;width:20px;height:20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700;">!</span>
+          </summary>
+          <div style="padding:12px 14px;border-top:1px solid #e2e8f0;font-size:0.82rem;">
+            ${classCurriculum.map(item => `
+              <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f1f5f9;">
+                <span><strong>${escapeHtml(item.subject)}</strong> (${escapeHtml(item.stage)})</span>
+                <span>${escapeHtml(String(item.annual_hours))}h</span>
+              </div>
+            `).join("") || `<div style="color:#64748b;">Nenhuma disciplina vinculada.</div>`}
+          </div>
+        </details>
+
+        <div style="display:grid;grid-template-columns:230px minmax(0,1fr) 230px;gap:18px;align-items:start;">
+          <div>
+            <div style="font-size:0.76rem;font-weight:700;color:#475569;letter-spacing:0.04em;margin-bottom:10px;">CONFIGURAÇÕES TURMA</div>
+            ${menuConfig.filter(m => m.section === "CONFIGURAÇÕES TURMA").map(renderLeftMenuButton).join("")}
+
+            <div style="margin-top:10px;margin-bottom:14px;background:#d9edd8;color:#2f6f3e;border-radius:6px;padding:12px;text-align:center;font-weight:700;font-size:0.92rem;">
+              ID. Turma: ${escapeHtml(classCode)}
+            </div>
+
+            <div style="font-size:0.76rem;font-weight:700;color:#475569;letter-spacing:0.04em;margin-bottom:10px;border-top:1px solid #e2e8f0;padding-top:12px;">ACOMPANHAMENTO</div>
+            ${menuConfig.filter(m => m.section === "ACOMPANHAMENTO").map(renderLeftMenuButton).join("")}
+          </div>
+
+          <div>
+            <div style="font-size:0.76rem;font-weight:700;color:#475569;letter-spacing:0.04em;margin-bottom:10px;">ALERTAS E INFORMATIVOS</div>
+            ${centerContentHtml}
+          </div>
+
+          <div>
+            <div style="font-size:0.76rem;font-weight:700;color:#475569;letter-spacing:0.04em;margin-bottom:10px;">CARACTERÍSTICAS</div>
+
+            <div style="border:1px solid #bfdbfe;border-radius:6px;padding:14px;margin-bottom:12px;background:#ffffff;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-size:1.35rem;font-weight:700;color:#0284c7;line-height:1.1;">${formatCount(totalUniqueStudents)}</div>
+                <div style="font-size:0.76rem;color:#64748b;margin-top:4px;">Total de alunos únicos</div>
+              </div>
+              <span style="font-size:1.3rem;color:#93c5fd;">&#128101;</span>
+            </div>
+
+            <div style="border:1px solid #bbf7d0;border-radius:6px;padding:14px;margin-bottom:12px;background:#ffffff;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-size:1.35rem;font-weight:700;color:#16a34a;line-height:1.1;">${formatCount(activeStudentsCount)}</div>
+                <div style="font-size:0.76rem;color:#64748b;margin-top:4px;">Matriculados / Ativos</div>
+              </div>
+              <span style="font-size:1.25rem;color:#4ade80;">&#10004;</span>
+            </div>
+
+            <div style="border:1px solid #bae6fd;border-radius:6px;padding:14px;margin-bottom:14px;background:#ffffff;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-size:1.35rem;font-weight:700;color:#0369a1;line-height:1.1;">${formatCount(linkedTeachers.length)}</div>
+                <div style="font-size:0.76rem;color:#64748b;margin-top:4px;">Professores vinculados</div>
+              </div>
+              <span style="font-size:1.25rem;color:#7dd3fc;">&#127891;</span>
+            </div>
+
+            <div style="border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;overflow:hidden;">
+              <div style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:8px 12px;font-size:0.76rem;font-weight:700;color:#475569;">
+                &#128202; PORCENTAGEM POR SEXO
+              </div>
+              <div style="padding:14px;text-align:center;">
+                <div style="width:126px;height:126px;margin:0 auto;border-radius:999px;background:conic-gradient(#0d9488 0% ${femalePct}%, #f59e0b ${femalePct}% 100%);display:flex;align-items:center;justify-content:center;">
+                  <div style="width:82px;height:82px;border-radius:999px;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                    <span style="font-size:0.74rem;font-weight:700;color:#0f172a;">Feminino</span>
+                    <span style="font-size:0.76rem;font-weight:700;color:#0d9488;">${femalePct}%</span>
+                  </div>
+                </div>
+                <div style="margin-top:10px;font-size:0.74rem;color:#64748b;">
+                  Feminino: ${femaleCount} (${femalePct}%) · Masculino: ${maleCount} (${malePct}%)
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  bindFocusedClassViewEvents(cls, enrolledItems);
+}
+
+function bindFocusedClassViewEvents(cls, enrolledItems) {
+  const root = $("isolated-class-root");
+  if (!root) return;
+
+  root.querySelectorAll("[data-fclass-tab]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeFocusedClassTab = btn.dataset.fclassTab || "inicio";
+      renderFocusedClassView();
+    });
+  });
+
+  $("fclass-back-inicio")?.addEventListener("click", () => {
+    closeFocusedClassView("inicio");
+  });
+
+  $("fclass-back-school")?.addEventListener("click", () => {
+    closeFocusedClassView("inicio");
+  });
+
+  $("fclass-student-search")?.addEventListener("input", () => {
+    renderFocusedClassView();
+  });
+
+  $("fclass-student-per-page")?.addEventListener("change", () => {
+    renderFocusedClassView();
+  });
+
+  root.querySelectorAll("[data-fclass-student-sheet]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const stu = cachedStudents.find(s => s.id === btn.dataset.fclassStudentSheet);
+      if (!stu) return;
+      printHtmlDocument(`Ficha do Estudante - ${stu.full_name}`, buildStudentHistoryHtml(stu));
+    });
+  });
+
+  root.querySelectorAll("[data-fclass-print-student]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const stu = cachedStudents.find(s => s.id === btn.dataset.fclassPrintStudent);
+      if (!stu) return;
+      printHtmlDocument(`Ficha Individual - ${stu.full_name}`, buildStudentBulletinSheet(stu));
+    });
+  });
+
+  root.querySelectorAll("[data-fclass-manage-enrollment]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const stu = cachedStudents.find(s => s.id === btn.dataset.fclassManageEnrollment);
+      if (!stu) return;
+      notice(`Matrícula de "${stu.full_name}" na turma "${cls.name}" conferida.`);
+    });
+  });
+
+  root.querySelectorAll("[data-fclass-remove-student]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const studentId = btn.dataset.fclassRemoveStudent;
+      const stu = cachedStudents.find(s => s.id === studentId);
+      if (!stu || !supabase) return;
+      if (!window.confirm(`Deseja realmente excluir/cancelar a matrícula de "${stu.full_name}" nesta turma?`)) return;
+      try {
+        const matchingEnrollments = cachedEnrollments.filter(
+          en => en.student_id === studentId && en.class_id === cls.id && en.status !== "cancelada"
+        );
+        for (const en of matchingEnrollments) {
+          const { error } = await supabase
+            .from("enrollments")
+            .update({ status: "cancelada" })
+            .eq("id", en.id);
+          if (error) throw error;
+        }
+        notice(`Matrícula de "${stu.full_name}" removida da turma.`);
+        await loadAll();
+        renderFocusedClassView();
+      } catch (err) {
+        notice(`Não foi possível remover a matrícula (${formatSupabaseError(err)}).`, true);
+      }
+    });
+  });
+
+  $("fclass-quick-enroll-form")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const studentId = $("fclass-enroll-student-select")?.value || "";
+    if (!studentId || !supabase) {
+      notice("Selecione um aluno para enturmar.", true);
+      return;
+    }
+    try {
+      const { error } = await supabase.from("enrollments").insert({
+        student_id: studentId,
+        class_id: cls.id,
+        school_year: Number(cls.school_year) || new Date().getFullYear(),
+        uses_school_transport: false,
+        status: "ativa"
+      });
+      if (error) throw error;
+      notice("Aluno enturmado com sucesso.");
+      await loadAll();
+      renderFocusedClassView();
+    } catch (err) {
+      notice(`Não foi possível enturmar o aluno (${formatSupabaseError(err)}).`, true);
+    }
+  });
+
+  $("fclass-save-teacher-btn")?.addEventListener("click", async () => {
+    const teacherId = $("fclass-teacher-select")?.value || null;
+    if (!supabase) return;
+    try {
+      const { error } = await supabase
+        .from("classes")
+        .update({ teacher_id: teacherId })
+        .eq("id", cls.id);
+      if (error) throw error;
+      notice("Professor da turma atualizado.");
+      await loadAll();
+      renderFocusedClassView();
+    } catch (err) {
+      notice(`Não foi possível atualizar o professor (${formatSupabaseError(err)}).`, true);
+    }
+  });
+
+  $("fclass-draw-student-btn")?.addEventListener("click", () => {
+    const resultEl = $("fclass-draw-result");
+    if (!resultEl) return;
+    if (!enrolledItems.length) {
+      resultEl.textContent = "Não há estudantes na turma para realizar o sorteio.";
+      return;
+    }
+    const chosen = enrolledItems[Math.floor(Math.random() * enrolledItems.length)];
+    resultEl.textContent = `Sorteado(a): ${chosen.student.full_name} (CPF: ${formatCpf(chosen.student.cpf)})`;
+  });
+
+  $("fclass-lesson-form")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!supabase) return;
+    const data = formObject(e.target);
+    try {
+      const { error } = await supabase.from("lessons").insert({
+        class_id: cls.id,
+        lesson_date: data.lesson_date || getTodayIso(),
+        subject: String(data.subject || "").trim(),
+        content: String(data.content || "").trim(),
+        teacher_id: currentProfile?.id || null
+      });
+      if (error) throw error;
+      notice("Aula registrada no diário da turma.");
+      await loadAll();
+      renderFocusedClassView();
+    } catch (err) {
+      notice(`Não foi possível registrar a aula (${formatSupabaseError(err)}).`, true);
+    }
+  });
+
+  $("fclass-justification-form")?.addEventListener("submit", e => {
+    e.preventDefault();
+    const data = formObject(e.target);
+    const stu = cachedStudents.find(s => s.id === data.student_id);
+    if (!stu) {
+      notice("Selecione o aluno para registrar a justificativa.", true);
+      return;
+    }
+    const newJust = {
+      id: `just-${Date.now()}`,
+      class_id: cls.id,
+      student_id: stu.id,
+      student_name: stu.full_name,
+      absence_date: data.absence_date || getTodayIso(),
+      reason: String(data.reason || "").trim(),
+      created_at: new Date().toISOString()
+    };
+    activeFocusedClassJustifications = [newJust, ...activeFocusedClassJustifications];
+    saveLocalJson(getScopedStorageKey(JUSTIFICATIONS_STORAGE_KEY), activeFocusedClassJustifications);
+    notice("Justificativa registrada com sucesso.");
+    renderFocusedClassView();
+  });
+
+  root.querySelector("[data-fclass-open-full-census]")?.addEventListener("click", () => {
+    closeFocusedClassView("censo");
+  });
+}
+
+function openFocusedClassView(classId) {
+  if (!canOpenIsolatedClassView()) return;
+  const targetClass = cachedClasses.find(c => c.id === classId);
+  if (!targetClass) {
+    notice("Turma não encontrada.", true);
+    return;
+  }
+  activeFocusedClassId = targetClass.id;
+  activeFocusedClassTab = "inicio";
+  renderFocusedClassView();
+}
+
 function resetAppStateOnSignOut() {
+  activeFocusedClassId = null;
+  activeFocusedClassTab = "inicio";
+  $("isolated-class-view")?.classList.add("hidden");
+  document.querySelector(".sidebar")?.classList.remove("hidden");
+  document.querySelector(".topbar")?.classList.remove("hidden");
+
   currentProfile = null;
   currentAuthEmail = "";
   selectedSchoolId = "";
@@ -722,6 +1469,12 @@ function showApp(profile, user) {
 }
 
 function go(page) {
+  activeFocusedClassId = null;
+  activeFocusedClassTab = "inicio";
+  $("isolated-class-view")?.classList.add("hidden");
+  document.querySelector(".sidebar")?.classList.remove("hidden");
+  document.querySelector(".topbar")?.classList.remove("hidden");
+
   if (isProprietario()) {
     page = "cidades";
   }
@@ -797,9 +1550,6 @@ function go(page) {
   if ((page === "transferencia-rede" || page === "transferencia-externa") && canManageStudentDropdown()) {
     fillTransferSelects();
     renderStudentTransfers();
-  }
-  if (page === "turmas" && canManageClassesAndEnrollments()) {
-    renderClassDashboard();
   }
   if (page === "diario" && canAccessDiary()) loadLessons();
   if (page === "usuarios") {
@@ -1600,15 +2350,21 @@ function renderSchoolClassesQuickSpace(scopedClasses = getScopedClasses()) {
       .join(" · ");
     const codeBadge = cls.class_code ? `[${cls.class_code}] ` : "";
 
-    return `<button type="button" class="quick" data-goto="turmas">
+    return `<button type="button" class="quick" data-open-class-detail="${escapeHtml(cls.id)}">
       <b>🧩</b>
       <strong>${escapeHtml(codeBadge + (cls.name || "Turma"))}</strong>
       <span>${escapeHtml(details)}</span>
     </button>`;
   }).join("") + `</div>`;
 
-  classesSpace.querySelectorAll("[data-goto]").forEach(btn => {
-    btn.addEventListener("click", () => go(btn.dataset.goto));
+  classesSpace.querySelectorAll("[data-open-class-detail]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (canOpenIsolatedClassView()) {
+        openFocusedClassView(btn.dataset.openClassDetail);
+      } else {
+        go("turmas");
+      }
+    });
   });
 }
 
@@ -2093,10 +2849,8 @@ function applySchoolScope() {
     renderCurriculumMigrationsHistory();
   }
   if (canAccessCensus()) renderCensus();
-  if (canManageClassesAndEnrollments() && !$("class-panel-dashboard")?.classList.contains("hidden")) {
-    renderClassDashboard();
-  }
   if (canAccessDiary()) loadLessons();
+  if (activeFocusedClassId) renderFocusedClassView();
 }
 
 async function fetchRows(table, select = "*") {
@@ -2180,7 +2934,7 @@ async function loadAll() {
       fetchRows("classes", "*, schools(name)"),
       fetchRows("enrollments", "*, students(full_name, is_pcd), classes(name, aee_service, modality)")
     ];
-    if (isSecretaria()) {
+    if (isSecretaria() || canOpenIsolatedClassView()) {
       queries.push(
         supabase
           .from("lessons")
@@ -2201,7 +2955,7 @@ async function loadAll() {
     cachedStudents = students;
     cachedClasses = classes;
     cachedEnrollments = enrollments;
-    if (isSecretaria()) {
+    if (isSecretaria() || canOpenIsolatedClassView()) {
       cachedLessons = secretariaLessons;
     }
 
@@ -3044,7 +3798,6 @@ function renderClasses(rows = getScopedClasses()) {
       <td>${escapeHtml(String(c.school_year || "—"))}</td>
       <td>${escapeHtml(c.schools?.name || "—")}</td>
       <td>${teacherCell}</td>
-      <td><button type="button" class="secondary small" data-open-class-panel="${escapeHtml(c.id)}">Abrir Painel</button></td>
     </tr>`;
   }).join("") || '<tr><td colspan="11">Nenhuma turma cadastrada.</td></tr>';
 }
@@ -4632,22 +5385,20 @@ $("student-form")?.addEventListener("submit", async e => {
     return;
   }
 
-  const schoolYear = Number(raw.enrollment_school_year || raw.school_year || targetClass.school_year) || new Date().getFullYear();
-  const usesSchoolTransport = raw.uses_school_transport === "true" || raw.uses_school_transport === true;
+  const schoolYear = Number(raw.enrollment_school_year || raw.school_year || targetClass.school_year || new Date().getFullYear()) || new Date().getFullYear();
+  const usesTransportFlag = raw.uses_school_transport === "true" || raw.uses_school_transport === true;
+
   const studentPayload = {
-    full_name: String(raw.full_name || "").trim(),
+    full_name: raw.full_name?.trim(),
     cpf: check.cpf,
     birth_date: raw.birth_date || null,
-    race_color: String(raw.race_color || "Não declarada").trim() || "Não declarada",
+    race_color: raw.race_color || "Não declarada",
     is_pcd: raw.is_pcd === "true" || raw.is_pcd === true,
-    guardian_name: raw.guardian_name || null,
-    guardian_phone: raw.guardian_phone || null,
-    notes: raw.notes || null,
-    school_id: targetSchoolId || targetClass.school_id
+    guardian_name: raw.guardian_name?.trim() || null,
+    guardian_phone: raw.guardian_phone?.trim() || null,
+    school_id: targetSchoolId || targetClass.school_id,
+    notes: raw.notes?.trim() || null
   };
-
-  const submitBtn = e.target.querySelector('button[type="submit"]');
-  if (submitBtn) submitBtn.disabled = true;
 
   try {
     const { data: createdStudent, error: studentError } = await supabase
@@ -4657,19 +5408,19 @@ $("student-form")?.addEventListener("submit", async e => {
       .single();
     if (studentError) throw studentError;
 
-    const { error: enrollmentError } = await supabase
+    const { error: enrollError } = await supabase
       .from("enrollments")
       .insert({
         student_id: createdStudent.id,
         class_id: targetClass.id,
         school_year: schoolYear,
-        uses_school_transport: usesSchoolTransport,
+        uses_school_transport: usesTransportFlag,
         status: "ativa"
       });
 
-    if (enrollmentError) {
+    if (enrollError) {
       await supabase.from("students").delete().eq("id", createdStudent.id).catch(() => {});
-      throw enrollmentError;
+      throw enrollError;
     }
 
     e.target.reset();
@@ -4677,18 +5428,12 @@ $("student-form")?.addEventListener("submit", async e => {
     if (e.target.elements["is_pcd"]) e.target.elements["is_pcd"].value = "false";
     if (e.target.elements["uses_school_transport"]) e.target.elements["uses_school_transport"].value = "false";
     document.querySelectorAll('input[name="school_year"]').forEach(x => x.value = new Date().getFullYear());
-    if ($('input[name="census_year"]')) $('input[name="census_year"]').value = new Date().getFullYear();
     const effectiveId = getEffectiveSchoolId();
-    if (effectiveId) {
-      if ($("student-school")) $("student-school").value = effectiveId;
-      if ($("class-school")) $("class-school").value = effectiveId;
-      if ($("monitor-school")) $("monitor-school").value = effectiveId;
-      if ($("census-school")) $("census-school").value = effectiveId;
-    }
-
-    notice(`Aluno "${createdStudent.full_name}" cadastrado e enturmado na turma "${targetClass.name}" com sucesso.`);
-    await loadAll();
+    if (effectiveId && $("student-school")) $("student-school").value = effectiveId;
     populateStudentFormClasses();
+
+    notice(`Aluno "${createdStudent.full_name}" cadastrado e enturmado em "${targetClass.name}" com sucesso.`);
+    await loadAll();
   } catch (err) {
     const detail = formatSupabaseError(err);
     console.error("Erro ao cadastrar e enturmar aluno:", detail, err);
@@ -4704,1466 +5449,785 @@ $("student-form")?.addEventListener("submit", async e => {
       notice(err.message || "CPF inválido: informe 11 dígitos numéricos.", true);
       return;
     }
-    notice(`Não foi possível concluir o cadastro e a enturmação (${detail}).`, true);
-  } finally {
-    if (submitBtn) submitBtn.disabled = false;
-  }
-});
-
-$("class-form")?.addEventListener("submit", async e => {
-  e.preventDefault();
-  if (!supabase) {
-    notice("Supabase não configurado.", true);
-    return;
-  }
-  if (!canManageClassesAndEnrollments()) {
-    notice("Apenas Gestor escolar e Secretário escolar vinculados a uma unidade podem criar turmas.", true);
-    return;
-  }
-
-  const raw = formObject(e.target);
-  const targetSchoolId = getEffectiveSchoolId();
-  if (!targetSchoolId) {
-    notice("Seu perfil precisa estar vinculado a uma unidade escolar para criar turmas.", true);
-    return;
-  }
-
-  if (!raw.grade_level) {
-    notice("Selecione uma etapa de ensino para a turma.", true);
-    return;
-  }
-
-  const teacherId = raw.teacher_id || null;
-  if (teacherId) {
-    const allowedTeachers = new Set(getScopedTeachers(targetSchoolId).map(t => t.id));
-    if (!allowedTeachers.has(teacherId)) {
-      notice("Selecione um professor vinculado à escola da turma.", true);
-      return;
-    }
-  }
-
-  const classCode = generateFourDigitClassCode();
-  const yearVal = Number(raw.school_year) || new Date().getFullYear();
-
-  try {
-    const { error } = await supabase.from("classes").insert({
-      class_code: classCode,
-      name: String(raw.name || "").trim(),
-      max_students: Number(raw.max_students) || 30,
-      class_complement: String(raw.class_complement || "").trim() || null,
-      inep_code: null,
-      modality: raw.modality || "Regular",
-      grade_level: String(raw.grade_level || "").trim(),
-      mediation_type: raw.mediation_type || "Presencial",
-      schooling: raw.schooling || "Sim",
-      complementary_activity: raw.complementary_activity || "Não",
-      curriculum_type: raw.curriculum_type || "Comum",
-      start_time: raw.start_time || null,
-      end_time: raw.end_time || null,
-      late_tolerance: raw.late_tolerance || "Padrão do sistema",
-      aee_service: raw.aee_service || "Não",
-      differentiated_location: raw.differentiated_location || "A turma não está em local de funcionamento diferenciado",
-      portuguese_second_language: raw.portuguese_second_language || "Não oferece disciplina",
-      supervised_internship: raw.supervised_internship || "Não oferece disciplina",
-      bilingual_deaf_class: raw.bilingual_deaf_class || "Não",
-      shift: raw.shift || "Matutino",
-      school_year: yearVal,
-      school_id: targetSchoolId,
-      teacher_id: teacherId
-    });
-    if (error) throw error;
-
-    resetClassFormDefaults(e.target, targetSchoolId);
-    notice(`Turma criada com sucesso! Código da turma: ${classCode}.`);
-    await loadAll();
-  } catch (err) {
-    const detail = formatSupabaseError(err);
-    console.error("Erro ao criar turma:", detail, err);
-    notice(`Não foi possível criar a turma (${detail}).`, true);
-  }
-});
-
-$("enrollment-form")?.addEventListener("submit", async e => {
-  e.preventDefault();
-  if (!supabase) {
-    notice("Supabase não configurado.", true);
-    return;
-  }
-  if (!canManageClassesAndEnrollments()) {
-    notice("Apenas Gestor escolar e Secretário escolar vinculados a uma unidade podem enturmar alunos.", true);
-    return;
-  }
-
-  const raw = formObject(e.target);
-  const studentId = raw.student_id;
-  const classId = raw.class_id;
-  const schoolYear = Number(raw.school_year) || new Date().getFullYear();
-  const usesSchoolTransport = raw.uses_school_transport === "true" || raw.uses_school_transport === true;
-  const status = raw.status || "ativa";
-
-  const allowedStudents = new Set(getScopedStudents().map(s => s.id));
-  const allowedClasses = new Set(getScopedClasses().map(c => c.id));
-
-  if (!allowedStudents.has(studentId) || !allowedClasses.has(classId)) {
-    notice("Selecione um aluno e uma turma da unidade escolar vinculada.", true);
-    return;
-  }
-
-  const targetClass = cachedClasses.find(c => c.id === classId);
-  const targetIsAee = isAeeClass(targetClass);
-
-  const sameYearEnrollments = cachedEnrollments.filter(
-    en => en.student_id === studentId && Number(en.school_year) === schoolYear && en.status !== "cancelada"
-  );
-
-  if (sameYearEnrollments.some(en => en.class_id === classId)) {
-    notice("Este aluno já possui matrícula registrada nesta turma para o ano letivo informado.", true);
-    return;
-  }
-
-  const sameCategoryCount = sameYearEnrollments.filter(en => {
-    const existingClass = cachedClasses.find(c => c.id === en.class_id);
-    return isAeeClass(existingClass) === targetIsAee;
-  }).length;
-
-  if (sameCategoryCount >= 1) {
-    notice(
-      targetIsAee
-        ? "O aluno já está matriculado em uma turma de AEE neste ano letivo."
-        : "O aluno já está matriculado em uma turma regular neste ano letivo.",
-      true
-    );
-    return;
-  }
-
-  try {
-    const { error } = await supabase.from("enrollments").insert({
-      student_id: studentId,
-      class_id: classId,
-      school_year: schoolYear,
-      uses_school_transport: usesSchoolTransport,
-      status
-    });
-    if (error) throw error;
-
-    e.target.reset();
-    if (e.target.elements["uses_school_transport"]) {
-      e.target.elements["uses_school_transport"].value = "false";
-    }
-    document.querySelectorAll('input[name="school_year"]').forEach(x => x.value = new Date().getFullYear());
-    notice(targetIsAee ? "Aluno enturmado na turma de AEE com sucesso." : "Aluno enturmado na turma regular com sucesso.");
-    await loadAll();
-  } catch (err) {
-    const detail = formatSupabaseError(err);
-    console.error("Erro ao enturmar aluno:", detail, err);
-    notice(`Não foi possível enturmar o aluno (${detail}).`, true);
+    notice(`Não foi possível cadastrar e enturmar o aluno (${detail}).`, true);
   }
 });
 
 insertForm(
-  "lesson-form",
-  "lessons",
-  x => ({
-    ...x,
-    teacher_id: currentProfile?.id
-  }),
+  "class-form",
+  "classes",
+  x => {
+    const schoolId = isSecretaria() ? (x.school_id || selectedSchoolId) : getEffectiveSchoolId();
+    const isAee = x.aee_service === "Sim";
+    const modalityVal = x.modality || (isAee ? "Educação Especial" : "Regular");
+    return {
+      class_code: generateFourDigitClassCode(),
+      name: x.name?.trim(),
+      class_complement: x.class_complement?.trim() || null,
+      grade_level: x.grade_level?.trim(),
+      shift: x.shift,
+      start_time: x.start_time || null,
+      end_time: x.end_time || null,
+      school_year: Number(x.school_year) || new Date().getFullYear(),
+      max_students: Number(x.max_students) || 30,
+      modality: modalityVal,
+      mediation_type: x.mediation_type || "Presencial",
+      schooling: x.schooling || "Sim",
+      complementary_activity: x.complementary_activity || "Não",
+      curriculum_type: x.curriculum_type || "Comum",
+      late_tolerance: x.late_tolerance || "Padrão do sistema",
+      aee_service: isAee ? "Sim" : "Não",
+      differentiated_location: x.differentiated_location || "A turma não está em local de funcionamento diferenciado",
+      portuguese_second_language: x.portuguese_second_language || "Não oferece disciplina",
+      supervised_internship: x.supervised_internship || "Não oferece disciplina",
+      bilingual_deaf_class: x.bilingual_deaf_class || "Não",
+      school_id: schoolId,
+      teacher_id: x.teacher_id || null
+    };
+  },
   null,
   raw => {
-    if (!canAccessDiary()) {
-      return { ok: false, message: "Apenas perfis vinculados à unidade escolar podem registrar aulas no diário." };
+    if (!canManageClassesAndEnrollments()) {
+      return { ok: false, message: "Apenas Gestor escolar e Secretário escolar vinculados a uma unidade escolar podem cadastrar turmas." };
     }
-    const allowedClasses = new Set(getScopedClasses().map(c => c.id));
-    if (!allowedClasses.has(raw.class_id)) {
-      return { ok: false, message: "Selecione uma turma da sua unidade escolar." };
+    const schoolId = isSecretaria() ? (raw.school_id || selectedSchoolId) : getEffectiveSchoolId();
+    if (!schoolId) return { ok: false, message: "Selecione a escola da turma." };
+    if (raw.teacher_id) {
+      const validTeacherIds = new Set(getScopedTeachers(schoolId).map(t => t.id));
+      if (!validTeacherIds.has(raw.teacher_id)) {
+        return { ok: false, message: "O professor selecionado deve pertencer à mesma unidade escolar da turma." };
+      }
     }
     return { ok: true };
   }
 );
 
+insertForm(
+  "enrollment-form",
+  "enrollments",
+  x => ({
+    student_id: x.student_id,
+    class_id: x.class_id,
+    school_year: Number(x.school_year) || new Date().getFullYear(),
+    uses_school_transport: x.uses_school_transport === "true" || x.uses_school_transport === true,
+    status: x.status
+  }),
+  null,
+  raw => {
+    if (!canManageClassesAndEnrollments()) {
+      return { ok: false, message: "Apenas Gestor escolar e Secretário escolar vinculados a uma unidade escolar podem realizar matrículas." };
+    }
+    const validStudentIds = new Set(getScopedStudents().map(s => s.id));
+    const validClassIds = new Set(getScopedClasses().map(c => c.id));
+    if (!validStudentIds.has(raw.student_id)) {
+      return { ok: false, message: "Selecione um aluno da unidade escolar ativa." };
+    }
+    if (!validClassIds.has(raw.class_id)) {
+      return { ok: false, message: "Selecione uma turma da unidade escolar ativa." };
+    }
+    return { ok: true };
+  }
+);
+
+$("diary-class")?.addEventListener("change", loadLessons);
 async function loadLessons() {
-  if (!supabase || !$("lessons-body") || !canAccessDiary()) return;
-  try {
-    const { data, error } = await supabase
-      .from("lessons")
-      .select("class_id,lesson_date,subject,content,classes(name,school_id)")
-      .order("lesson_date", { ascending: false })
-      .limit(50);
-    if (error) throw error;
-    const effectiveId = getEffectiveSchoolId();
-    const rows = (data || []).filter(l => effectiveId && l.classes?.school_id === effectiveId);
-    $("lessons-body").innerHTML = rows.map(l =>
-      `<tr><td>${escapeHtml(l.lesson_date)}</td><td>${escapeHtml(l.classes?.name || "—")}</td><td>${escapeHtml(l.subject)}</td><td>${escapeHtml(l.content)}</td></tr>`
-    ).join("") || '<tr><td colspan="4">Nenhuma aula registrada.</td></tr>';
-  } catch (e) {
-    console.error("Erro ao carregar aulas:", formatSupabaseError(e), e);
+  if (!supabase || !canAccessDiary()) return;
+  const classId = $("diary-class")?.value;
+  if (!classId) {
+    if ($("lessons-body")) $("lessons-body").innerHTML = '<tr><td colspan="4">Selecione uma turma para ver o diário.</td></tr>';
+    return;
+  }
+  const allowedClassIds = new Set(getScopedClasses().map(c => c.id));
+  if (!allowedClassIds.has(classId)) {
+    if ($("lessons-body")) $("lessons-body").innerHTML = '<tr><td colspan="4">Turma fora do escopo da unidade escolar.</td></tr>';
+    return;
+  }
+  const { data, error } = await supabase.from("lessons").select("*").eq("class_id", classId).order("lesson_date", { ascending: false });
+  if (error) {
+    notice(error.message, true);
+    return;
+  }
+  if ($("lessons-body")) {
+    $("lessons-body").innerHTML = (data || []).map(l =>
+      `<tr><td>${escapeHtml(l.lesson_date)}</td><td>${escapeHtml(l.subject)}</td><td>${escapeHtml(l.content)}</td><td>${escapeHtml(l.attendance_summary || "—")}</td></tr>`
+    ).join("") || '<tr><td colspan="4">Nenhuma aula registrada para esta turma.</td></tr>';
   }
 }
 
+$("lesson-form")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!supabase || !canAccessDiary()) {
+    notice("Seu perfil não tem permissão para registrar aulas.", true);
+    return;
+  }
+  const raw = formObject(e.target);
+  const allowedClassIds = new Set(getScopedClasses().map(c => c.id));
+  if (!allowedClassIds.has(raw.class_id)) {
+    notice("Selecione uma turma pertencente à sua unidade escolar.", true);
+    return;
+  }
+  const obj = { ...raw, teacher_id: currentProfile?.id || null };
+  const { error } = await supabase.from("lessons").insert(obj);
+  if (error) {
+    notice(error.message, true);
+    return;
+  }
+  e.target.reset();
+  if (obj.class_id && $("diary-class")) $("diary-class").value = obj.class_id;
+  notice("Aula registrada no diário.");
+  loadLessons();
+});
+
 $("load-attendance")?.addEventListener("click", async () => {
-  if (!supabase) return;
-  if (!canAccessDiary()) {
-    notice("Apenas perfis vinculados à unidade escolar podem acessar o diário.", true);
+  if (!supabase || !canAccessDiary()) {
+    notice("Seu perfil não tem permissão para lançar frequência.", true);
     return;
   }
   const classId = $("attendance-class")?.value;
   const date = $("attendance-date")?.value;
   if (!classId || !date) {
-    notice("Selecione uma turma e uma data.", true);
+    notice("Escolha a turma e a data da chamada.", true);
     return;
   }
-  try {
-    const { data, error } = await supabase
-      .from("enrollments")
-      .select("student_id,students(id,full_name)")
-      .eq("class_id", classId)
-      .eq("status", "ativa");
-    if (error) throw error;
-    attendanceRows = (data || []).map(x => x.students).filter(Boolean);
-    $("attendance-list").innerHTML = attendanceRows.map(s =>
-      `<div class="attendance-row">
-        <span>${escapeHtml(s.full_name)}</span>
-        <select data-student="${escapeHtml(s.id)}">
-          <option value="presente">Presente</option>
-          <option value="falta">Falta</option>
-          <option value="justificada">Falta justificada</option>
-        </select>
-      </div>`
-    ).join("") || '<p class="muted">Nenhum aluno matriculado nesta turma.</p>';
-    $("save-attendance")?.classList.toggle("hidden", !attendanceRows.length);
-  } catch (err) {
-    console.error("Erro ao carregar alunos:", formatSupabaseError(err), err);
-    notice("Erro ao carregar alunos da turma.", true);
+  const allowedClassIds = new Set(getScopedClasses().map(c => c.id));
+  if (!allowedClassIds.has(classId)) {
+    notice("Turma fora do escopo da sua unidade escolar.", true);
+    return;
   }
+  const { data: enrolled, error } = await supabase
+    .from("enrollments")
+    .select("student_id, students(full_name)")
+    .eq("class_id", classId)
+    .eq("status", "ativa");
+  if (error) {
+    notice(error.message, true);
+    return;
+  }
+  const { data: existing } = await supabase
+    .from("attendance")
+    .select("student_id, status")
+    .eq("class_id", classId)
+    .eq("attendance_date", date);
+  const statusMap = new Map((existing || []).map(x => [x.student_id, x.status]));
+  attendanceRows = (enrolled || []).map(r => ({
+    student_id: r.student_id,
+    student_name: r.students?.full_name || "Aluno",
+    status: statusMap.get(r.student_id) || "presente"
+  }));
+  renderAttendance();
+});
+
+function renderAttendance() {
+  if (!$("attendance-body")) return;
+  if (!attendanceRows.length) {
+    $("attendance-body").innerHTML = '<tr><td colspan="2">Nenhum aluno matriculado nesta turma.</td></tr>';
+    $("save-attendance")?.classList.add("hidden");
+    return;
+  }
+  $("attendance-body").innerHTML = attendanceRows.map((r, i) =>
+    `<tr><td>${escapeHtml(r.student_name)}</td><td>
+      <select data-att="${i}">
+        <option value="presente"${r.status === "presente" ? " selected" : ""}>Presente</option>
+        <option value="falta"${r.status === "falta" ? " selected" : ""}>Falta</option>
+        <option value="justificada"${r.status === "justificada" ? " selected" : ""}>Falta justificada</option>
+      </select>
+    </td></tr>`
+  ).join("");
+  $("save-attendance")?.classList.remove("hidden");
+}
+
+$("attendance-body")?.addEventListener("change", e => {
+  const sel = e.target.closest("[data-att]");
+  if (sel) attendanceRows[Number(sel.dataset.att)].status = sel.value;
 });
 
 $("save-attendance")?.addEventListener("click", async () => {
-  if (!supabase) return;
-  if (!canAccessDiary()) {
-    notice("Apenas perfis vinculados à unidade escolar podem salvar frequência.", true);
+  if (!supabase || !canAccessDiary()) return;
+  const classId = $("attendance-class")?.value;
+  const date = $("attendance-date")?.value;
+  const allowedClassIds = new Set(getScopedClasses().map(c => c.id));
+  if (!allowedClassIds.has(classId)) {
+    notice("Turma fora do escopo da sua unidade escolar.", true);
     return;
   }
-  const classId = $("attendance-class")?.value;
-  const attendanceDate = $("attendance-date")?.value;
-  const rows = [...document.querySelectorAll("#attendance-list select")].map(s => ({
+  const rows = attendanceRows.map(r => ({
     class_id: classId,
-    student_id: s.dataset.student,
-    attendance_date: attendanceDate,
-    status: s.value,
-    recorded_by: currentProfile?.id
+    student_id: r.student_id,
+    attendance_date: date,
+    status: r.status,
+    recorded_by: currentProfile?.id || null
   }));
-  if (!rows.length) return;
-  try {
-    const { error } = await supabase
-      .from("attendance")
-      .upsert(rows, { onConflict: "class_id,student_id,attendance_date" });
-    if (error) throw error;
-    notice("Frequência salva.");
-  } catch (err) {
-    console.error("Erro ao salvar frequência:", formatSupabaseError(err), err);
-    notice("Não foi possível salvar a frequência.", true);
+  const { error } = await supabase.from("attendance").upsert(rows, { onConflict: "class_id,student_id,attendance_date" });
+  if (error) {
+    notice(error.message, true);
+    return;
   }
+  notice("Frequência salva com sucesso.");
 });
 
-// ============================================================================
-// EXTENSÃO: DROPDOWN DE ALUNO (BOLETINS E HISTÓRICO) E DROPDOWN DE TURMA
-// ============================================================================
+// --- EMISSÃO DE BOLETIM INDIVIDUAL, BOLETIM POR TURMA E HISTÓRICO ESCOLAR ---
+const GRADES_STORAGE_KEY = "ge_boletim_notas_v1";
+let cachedGrades = loadLocalJson(getScopedStorageKey(GRADES_STORAGE_KEY), []);
 
-const CLASS_MENU_PAGES = new Set([
-  "atualizar-ficha-servidor",
-  "informar-nota-turma",
-  "alocar-estudante-turma",
-  "remanejar-estudantes-turmas",
-  "gerenciar-numero-chamada"
-]);
-
-const EXTENDED_STUDENT_PAGES = new Set([
-  "emitir-boletim-individual",
-  "emitir-boletim-turma",
-  "emitir-historico-escolar"
-]);
-
-const GRADES_STORAGE_KEY = "ge_notas_turma_v1";
-const CALL_NUMBERS_STORAGE_KEY = "ge_numeros_chamada_v1";
-const STAFF_UPDATES_STORAGE_KEY = "ge_atualizacoes_servidores_v1";
-
-let cachedGrades = [];
-let cachedCallNumbers = {};
-let cachedStaffUpdates = {};
-let selectedReallocateStudentIds = new Set();
-
-function canManageClassDropdown() {
-  return isSchoolUnitProfile() && hasBoundSchoolUnit();
+function getStudentClass(student) {
+  const activeEnrollment = cachedEnrollments.find(
+    en => en.student_id === student.id && en.status === "ativa"
+  );
+  const anyEnrollment = activeEnrollment || cachedEnrollments.find(en => en.student_id === student.id);
+  const classId = anyEnrollment?.class_id || student.aee_class_id || "";
+  return cachedClasses.find(c => c.id === classId) || null;
 }
 
-function hydrateExtendedCaches() {
-  cachedGrades = loadLocalJson(getScopedStorageKey(GRADES_STORAGE_KEY), []);
-  cachedCallNumbers = loadLocalJson(getScopedStorageKey(CALL_NUMBERS_STORAGE_KEY), {});
-  cachedStaffUpdates = loadLocalJson(getScopedStorageKey(STAFF_UPDATES_STORAGE_KEY), {});
+function getStudentSchool(student, cls = null) {
+  const schoolId = student.school_id || cls?.school_id || getEffectiveSchoolId();
+  return cachedSchools.find(s => s.id === schoolId) || null;
 }
 
-function setSidebarClassDropdownOpen(open) {
-  const wrapper = $("sidebar-turma-dropdown");
-  const toggleBtn = $("sidebar-turma-toggle");
-  const submenu = $("sidebar-turma-submenu");
-  if (!wrapper || !toggleBtn || !submenu) return;
-  wrapper.classList.toggle("open", Boolean(open));
-  submenu.classList.toggle("hidden", !open);
-  toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+function getSubjectsForStudent(student, cls = null) {
+  const school = getStudentSchool(student, cls);
+  const schoolId = school?.id || "";
+  const scopedItems = cachedCurriculum.filter(
+    item => !item.school_id || item.school_id === schoolId
+  );
+
+  const stageText = String(cls?.grade_level || "").toLowerCase();
+  let stageFiltered = scopedItems;
+  if (stageText.includes("infantil")) {
+    stageFiltered = scopedItems.filter(i => String(i.stage || "").toLowerCase().includes("infantil"));
+  } else if (stageText.includes("6") || stageText.includes("7") || stageText.includes("8") || stageText.includes("9") || stageText.includes("ii")) {
+    stageFiltered = scopedItems.filter(i => String(i.stage || "").toLowerCase().includes("ii"));
+  } else if (stageText.includes("1") || stageText.includes("2") || stageText.includes("3") || stageText.includes("4") || stageText.includes("5") || stageText.includes("fundamental")) {
+    stageFiltered = scopedItems.filter(i => !String(i.stage || "").toLowerCase().includes("infantil"));
+  }
+
+  const sourceList = stageFiltered.length ? stageFiltered : scopedItems;
+  const uniqueSubjects = Array.from(new Set(sourceList.map(i => i.subject).filter(Boolean)));
+  if (uniqueSubjects.length) return uniqueSubjects;
+  return ["Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia"];
+}
+
+function getGradeValue(studentId, classId, subject, period) {
+  const found = cachedGrades.find(
+    g =>
+      g.student_id === studentId &&
+      String(g.class_id || "") === String(classId || "") &&
+      String(g.subject || "").toLowerCase() === String(subject || "").toLowerCase() &&
+      String(g.period || "") === String(period || "")
+  );
+  return found && found.score !== undefined && found.score !== null && found.score !== ""
+    ? String(found.score)
+    : "";
+}
+
+async function setGradeValue(studentId, classId, subject, period, rawScore) {
+  const cleanScore = String(rawScore ?? "").trim();
+  const normalizedClassId = classId || "";
+  cachedGrades = cachedGrades.filter(
+    g =>
+      !(
+        g.student_id === studentId &&
+        String(g.class_id || "") === normalizedClassId &&
+        String(g.subject || "").toLowerCase() === String(subject || "").toLowerCase() &&
+        String(g.period || "") === String(period || "")
+      )
+  );
+
+  if (cleanScore !== "") {
+    const parsedNum = Number(cleanScore.replace(",", "."));
+    const formattedScore = Number.isFinite(parsedNum) ? parsedNum.toFixed(1) : cleanScore;
+    const entry = {
+      id: `grade-${studentId}-${normalizedClassId}-${subject}-${period}-${Date.now()}`,
+      student_id: studentId,
+      class_id: normalizedClassId,
+      subject,
+      period,
+      score: formattedScore,
+      updated_at: new Date().toISOString()
+    };
+    cachedGrades.push(entry);
+
+    if (supabase && normalizedClassId && Number.isFinite(parsedNum)) {
+      try {
+        await supabase.from("student_grades").upsert({
+          student_id: studentId,
+          class_id: normalizedClassId,
+          subject,
+          period,
+          score: Number(parsedNum.toFixed(1)),
+          updated_by: currentProfile?.id || null
+        }, { onConflict: "student_id,class_id,subject,period" });
+      } catch {
+        // Mantém salvo localmente caso a tabela opcional não exista no banco
+      }
+    }
+  }
+
+  saveLocalJson(getScopedStorageKey(GRADES_STORAGE_KEY), cachedGrades);
+}
+
+function computeAverage(values) {
+  const nums = values
+    .map(v => Number(String(v || "").replace(",", ".")))
+    .filter(n => Number.isFinite(n));
+  if (!nums.length) return "—";
+  const avg = nums.reduce((acc, n) => acc + n, 0) / nums.length;
+  return avg.toFixed(1);
 }
 
 function printHtmlDocument(title, bodyHtml) {
-  const win = window.open("", "_blank", "width=960,height=720");
+  const win = window.open("", "_blank", "width=900,height=700");
   if (!win) {
-    notice("Permita pop-ups no navegador para gerar a impressão.", true);
+    notice("Permita pop-ups no navegador para visualizar e imprimir o documento.", true);
     return;
   }
   win.document.write(`<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <title>${escapeHtml(title)}</title>
-  <style>
-    body { font-family: Arial, Helvetica, sans-serif; color: #1f2937; margin: 24px; }
-    h1 { font-size: 1.25rem; margin: 0 0 6px; }
-    .meta { font-size: 0.85rem; color: #4b5563; margin-bottom: 16px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.85rem; }
-    th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; }
-    th { background: #f1f5f9; }
-    .sheet { page-break-after: always; margin-bottom: 28px; }
-    .sheet:last-child { page-break-after: auto; }
-    @media print { .no-print { display: none; } body { margin: 10px; } }
-  </style>
-</head>
-<body>
-  <div class="no-print" style="margin-bottom:14px;">
-    <button onclick="window.print()">Imprimir / Salvar PDF</button>
-  </div>
-  ${bodyHtml}
-</body>
-</html>`);
+  <html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <title>${escapeHtml(title)}</title>
+    <style>
+      body { font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 28px; }
+      h1 { font-size: 1.35rem; margin: 0 0 6px; color: #0f172a; }
+      h2 { font-size: 1.05rem; margin: 20px 0 8px; color: #1e293b; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
+      .meta { font-size: 0.88rem; color: #475569; margin-bottom: 16px; line-height: 1.5; }
+      table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
+      th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; }
+      th { background: #f1f5f9; font-weight: 700; }
+      .page-break { page-break-after: always; }
+      @media print { .no-print { display: none; } body { margin: 12px; } }
+    </style>
+  </head>
+  <body>
+    <div class="no-print" style="margin-bottom:16px;">
+      <button onclick="window.print()" style="padding:8px 14px;font-weight:700;cursor:pointer;">Imprimir / Salvar PDF</button>
+    </div>
+    ${bodyHtml}
+  </body>
+  </html>`);
   win.document.close();
-  win.focus();
 }
 
-// --- 1. ATUALIZAR FICHA DO SERVIDOR (PESQUISA POR NOME OU CPF) ---
-function getAllStaffProfiles() {
-  const schoolId = getEffectiveSchoolId();
-  return cachedProfiles.filter(p => {
-    if (!p) return false;
-    if (isSecretaria() && !selectedSchoolId) return true;
-    return !p.school_id || p.school_id === schoolId;
-  });
-}
+function buildStudentBulletinSheet(student) {
+  const cls = getStudentClass(student);
+  const school = getStudentSchool(student, cls);
+  const subjects = getSubjectsForStudent(student, cls);
+  const periods = ["1º Bimestre", "2º Bimestre", "3º Bimestre", "4º Bimestre"];
 
-function renderStaffSearchResults() {
-  const tbody = $("staff-search-results-body");
-  if (!tbody) return;
+  const rowsHtml = subjects.map(subj => {
+    const scores = periods.map(p => getGradeValue(student.id, cls?.id || "", subj, p));
+    const avg = computeAverage(scores);
+    const numericAvg = Number(avg);
+    const situation = Number.isFinite(numericAvg)
+      ? (numericAvg >= 6.0 ? "Aprovado" : "Em recuperação")
+      : "Em curso";
 
-  const rawQuery = String($("staff-search-input")?.value || "").trim();
-  const qLower = rawQuery.toLowerCase();
-  const qDigits = normalizeCpf(rawQuery);
-
-  const allStaff = getAllStaffProfiles();
-  const matches = allStaff.filter(p => {
-    if (!rawQuery) return true;
-    const nameMatch = String(p.full_name || "").toLowerCase().includes(qLower);
-    const roleMatch = String(roleNames[p.role] || p.role || "").toLowerCase().includes(qLower);
-    const cpfMatch = qDigits.length > 0 && normalizeCpf(p.cpf).includes(qDigits);
-    return nameMatch || roleMatch || cpfMatch;
-  });
-
-  tbody.innerHTML = matches.map(p => {
-    const schoolName = p.schools?.name || cachedSchools.find(s => s.id === p.school_id)?.name || "Não vinculada";
-    const statusLabel = p.active === false ? "Inativo" : "Ativo";
     return `<tr>
-      <td><strong>${escapeHtml(p.full_name || "—")}</strong></td>
-      <td>${escapeHtml(formatCpf(p.cpf))}</td>
-      <td>${escapeHtml(roleNames[p.role] || p.role || "—")}</td>
-      <td>${escapeHtml(schoolName)}</td>
-      <td>${escapeHtml(statusLabel)}</td>
-      <td>
-        <button type="button" class="secondary small" data-select-staff="${escapeHtml(p.id)}">Selecionar ficha</button>
-      </td>
+      <td><strong>${escapeHtml(subj)}</strong></td>
+      <td>${escapeHtml(scores[0] || "—")}</td>
+      <td>${escapeHtml(scores[1] || "—")}</td>
+      <td>${escapeHtml(scores[2] || "—")}</td>
+      <td>${escapeHtml(scores[3] || "—")}</td>
+      <td><strong>${escapeHtml(avg)}</strong></td>
+      <td>${escapeHtml(situation)}</td>
     </tr>`;
-  }).join("") || '<tr><td colspan="6">Nenhum profissional encontrado com esse nome ou CPF.</td></tr>';
+  }).join("");
+
+  return `
+    <h1>Boletim Escolar Individual</h1>
+    <div class="meta">
+      <strong>Unidade Escolar:</strong> ${escapeHtml(school?.name || "—")} ${school?.inep_code ? `(INEP: ${escapeHtml(school.inep_code)})` : ""}<br>
+      <strong>Estudante:</strong> ${escapeHtml(student.full_name)} · <strong>CPF:</strong> ${escapeHtml(formatCpf(student.cpf))} · <strong>Nascimento:</strong> ${escapeHtml(student.birth_date || "—")}<br>
+      <strong>Turma:</strong> ${escapeHtml(cls ? formatClassLabel(cls) : "Não enturmado")} · <strong>Ano Letivo:</strong> ${escapeHtml(String(cls?.school_year || new Date().getFullYear()))}
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Componente / Atividade</th>
+          <th>1º Bim.</th>
+          <th>2º Bim.</th>
+          <th>3º Bim.</th>
+          <th>4º Bim.</th>
+          <th>Média</th>
+          <th>Situação</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
 }
 
-function openStaffEditor(profileId) {
-  const prof = cachedProfiles.find(p => p.id === profileId);
-  const box = $("staff-edit-box");
-  if (!prof || !box) return;
+function buildStudentHistoryHtml(student) {
+  const cls = getStudentClass(student);
+  const school = getStudentSchool(student, cls);
+  const subjects = getSubjectsForStudent(student, cls);
+  const periods = ["1º Bimestre", "2º Bimestre", "3º Bimestre", "4º Bimestre"];
+  const studentEnrollments = cachedEnrollments.filter(en => en.student_id === student.id);
 
-  fillSelect("staff-edit-school", cachedSchools, s => s.name, "Não vinculada");
+  const enrollmentRows = studentEnrollments.map(en => {
+    const enClass = cachedClasses.find(c => c.id === en.class_id);
+    const enSchool = cachedSchools.find(s => s.id === enClass?.school_id) || school;
+    return `<tr>
+      <td>${escapeHtml(String(en.school_year || new Date().getFullYear()))}</td>
+      <td>${escapeHtml(enSchool?.name || "—")}</td>
+      <td>${escapeHtml(enClass?.grade_level || "—")}</td>
+      <td>${escapeHtml(enClass?.name || "—")}</td>
+      <td>${escapeHtml(en.status || "—")}</td>
+    </tr>`;
+  }).join("") || `<tr>
+    <td>${escapeHtml(String(cls?.school_year || new Date().getFullYear()))}</td>
+    <td>${escapeHtml(school?.name || "—")}</td>
+    <td>${escapeHtml(cls?.grade_level || "—")}</td>
+    <td>${escapeHtml(cls?.name || "—")}</td>
+    <td>${escapeHtml(getStudentStatusLabel(student))}</td>
+  </tr>`;
 
-  box.classList.remove("hidden");
-  if ($("staff-edit-id")) $("staff-edit-id").value = prof.id;
-  if ($("staff-edit-name")) $("staff-edit-name").value = prof.full_name || "";
-  if ($("staff-edit-cpf")) $("staff-edit-cpf").value = prof.cpf ? formatCpf(prof.cpf) : "";
-  if ($("staff-edit-role")) $("staff-edit-role").value = prof.role || "professor";
-  if ($("staff-edit-school")) $("staff-edit-school").value = prof.school_id || "";
-  if ($("staff-edit-phone")) $("staff-edit-phone").value = prof.phone || cachedStaffUpdates[prof.id]?.phone || "";
-  if ($("staff-edit-registration")) $("staff-edit-registration").value = prof.registration_code || cachedStaffUpdates[prof.id]?.registration_code || "";
-  if ($("staff-edit-active")) $("staff-edit-active").value = prof.active === false ? "false" : "true";
-  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  const subjectRows = subjects.map(subj => {
+    const scores = periods.map(p => getGradeValue(student.id, cls?.id || "", subj, p));
+    const avg = computeAverage(scores);
+    return `<tr>
+      <td><strong>${escapeHtml(subj)}</strong></td>
+      <td>${escapeHtml(scores[0] || "—")}</td>
+      <td>${escapeHtml(scores[1] || "—")}</td>
+      <td>${escapeHtml(scores[2] || "—")}</td>
+      <td>${escapeHtml(scores[3] || "—")}</td>
+      <td><strong>${escapeHtml(avg)}</strong></td>
+    </tr>`;
+  }).join("");
+
+  return `
+    <h1>Histórico Escolar do Estudante</h1>
+    <div class="meta">
+      <strong>Estudante:</strong> ${escapeHtml(student.full_name)} · <strong>CPF:</strong> ${escapeHtml(formatCpf(student.cpf))}<br>
+      <strong>Data de Nascimento:</strong> ${escapeHtml(student.birth_date || "—")} · <strong>Cor/Raça:</strong> ${escapeHtml(student.race_color || "Não declarada")} · <strong>PcD:</strong> ${isPcdStudent(student) ? "Sim" : "Não"}<br>
+      <strong>Responsável:</strong> ${escapeHtml(student.guardian_name || "—")} · <strong>Telefone:</strong> ${escapeHtml(student.guardian_phone || "—")}<br>
+      <strong>Unidade Atual:</strong> ${escapeHtml(school?.name || "—")} ${school?.inep_code ? `(INEP: ${escapeHtml(school.inep_code)})` : ""}
+    </div>
+    <h2>Percurso Escolar e Matrículas</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Ano Letivo</th>
+          <th>Unidade Escolar</th>
+          <th>Etapa / Ano</th>
+          <th>Turma</th>
+          <th>Situação</th>
+        </tr>
+      </thead>
+      <tbody>${enrollmentRows}</tbody>
+    </table>
+    <h2>Aproveitamento por Componente Curricular</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Componente / Atividade</th>
+          <th>1º Bim.</th>
+          <th>2º Bim.</th>
+          <th>3º Bim.</th>
+          <th>4º Bim.</th>
+          <th>Média Final</th>
+        </tr>
+      </thead>
+      <tbody>${subjectRows}</tbody>
+    </table>
+  `;
 }
 
-$("staff-search-input")?.addEventListener("input", renderStaffSearchResults);
-$("staff-search-btn")?.addEventListener("click", renderStaffSearchResults);
+// --- EDIÇÃO DE NOTAS POR TURMA (PROFESSOR, GESTOR E SECRETÁRIO ESCOLAR) ---
+function canManageClassGrades() {
+  return ["professor", "gestor", "secretario_escolar"].includes(currentProfile?.role) && hasBoundSchoolUnit();
+}
 
-$("staff-search-results-body")?.addEventListener("click", e => {
-  const btn = e.target.closest("[data-select-staff]");
-  if (!btn || !canManageClassDropdown()) return;
-  openStaffEditor(btn.dataset.selectStaff);
-});
-
-$("staff-cancel-edit")?.addEventListener("click", () => {
-  $("staff-edit-box")?.classList.add("hidden");
-  $("staff-edit-form")?.reset();
-});
-
-$("staff-edit-form")?.addEventListener("submit", async e => {
-  e.preventDefault();
-  if (!canManageClassDropdown()) {
-    notice("Apenas Secretário escolar e Gestor escolar podem atualizar fichas de servidores.", true);
-    return;
-  }
-
-  const raw = formObject(e.target);
-  const id = raw.id;
-  const fullName = String(raw.full_name || "").trim();
-  const cpfCheck = validateAndNormalizeCpf(raw.cpf, "CPF do servidor");
-
-  if (!fullName) {
-    notice("Informe o nome completo do servidor.", true);
-    return;
-  }
-  if (!cpfCheck.valid) {
-    notice(cpfCheck.error, true);
-    return;
-  }
-
-  const updatePayload = {
-    full_name: fullName,
-    cpf: cpfCheck.cpf,
-    role: raw.role || "professor",
-    school_id: raw.school_id || null,
-    active: raw.active !== "false"
-  };
-
-  try {
-    if (supabase) {
-      const { error } = await supabase
-        .from("profiles")
-        .update(updatePayload)
-        .eq("id", id);
-      if (error) throw error;
-    }
-
-    cachedStaffUpdates[id] = {
-      phone: String(raw.phone || "").trim(),
-      registration_code: String(raw.registration_code || "").trim(),
-      updated_at: new Date().toISOString()
-    };
-    saveLocalJson(getScopedStorageKey(STAFF_UPDATES_STORAGE_KEY), cachedStaffUpdates);
-
-    cachedProfiles = cachedProfiles.map(p => {
-      if (p.id !== id) return p;
-      const schoolObj = cachedSchools.find(s => s.id === updatePayload.school_id) || null;
-      return {
-        ...p,
-        ...updatePayload,
-        schools: schoolObj ? { name: schoolObj.name } : null
-      };
-    });
-
-    renderStaffSearchResults();
-    renderUsers();
-    fillTeacherSelect();
-    notice(`Ficha de "${fullName}" atualizada com sucesso.`);
-  } catch (err) {
-    console.error("Erro ao atualizar ficha do servidor:", formatSupabaseError(err), err);
-    notice(`Não foi possível atualizar a ficha do servidor (${formatSupabaseError(err)}).`, true);
-  }
-});
-
-// --- 2. INFORMAR NOTA POR TURMA (GESTOR E SECRETÁRIO FORA DO PRAZO DO PROFESSOR) ---
-function getEnrolledStudentsForClass(classId) {
+function getStudentsForClass(classId) {
   if (!classId) return [];
-  const activeEnrollments = cachedEnrollments.filter(
-    en => en.class_id === classId && en.status === "ativa"
+  const enrolledIds = new Set(
+    cachedEnrollments
+      .filter(en => en.class_id === classId && en.status !== "cancelada" && en.student_id)
+      .map(en => en.student_id)
   );
-  const seen = new Set();
-  const list = [];
-
-  for (const en of activeEnrollments) {
-    if (!en.student_id || seen.has(en.student_id)) continue;
-    seen.add(en.student_id);
-    const stu = cachedStudents.find(s => s.id === en.student_id);
-    if (stu) list.push(stu);
-  }
-
-  const callMap = cachedCallNumbers[classId] || {};
-  return list.sort((a, b) => {
-    const numA = Number(callMap[a.id]) || 9999;
-    const numB = Number(callMap[b.id]) || 9999;
-    if (numA !== numB) return numA - numB;
-    return String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR");
-  });
+  return getScopedStudents()
+    .filter(s => enrolledIds.has(s.id))
+    .sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR"));
 }
 
-function getGradeValue(classId, subject, period, studentId) {
-  const found = cachedGrades.find(
-    g =>
-      g.class_id === classId &&
-      String(g.subject || "").toLowerCase() === String(subject || "").toLowerCase() &&
-      String(g.period || "") === String(period || "") &&
-      g.student_id === studentId
+function getSubjectsForClass(cls) {
+  if (!cls) return [];
+  const school = cachedSchools.find(s => s.id === cls.school_id) || getActiveSchool();
+  const schoolId = school?.id || "";
+  const scopedItems = cachedCurriculum.filter(
+    item => !item.school_id || item.school_id === schoolId
   );
-  return found && found.score !== undefined && found.score !== null ? String(found.score) : "";
+  const stageText = String(cls.grade_level || "").toLowerCase();
+  let stageFiltered = scopedItems;
+  if (stageText.includes("infantil")) {
+    stageFiltered = scopedItems.filter(i => String(i.stage || "").toLowerCase().includes("infantil"));
+  } else if (stageText.includes("6") || stageText.includes("7") || stageText.includes("8") || stageText.includes("9") || stageText.includes("ii")) {
+    stageFiltered = scopedItems.filter(i => String(i.stage || "").toLowerCase().includes("ii"));
+  } else if (stageText.includes("1") || stageText.includes("2") || stageText.includes("3") || stageText.includes("4") || stageText.includes("5") || stageText.includes("fundamental")) {
+    stageFiltered = scopedItems.filter(i => !String(i.stage || "").toLowerCase().includes("infantil"));
+  }
+  const sourceList = stageFiltered.length ? stageFiltered : scopedItems;
+  const uniqueSubjects = Array.from(new Set(sourceList.map(i => i.subject).filter(Boolean)));
+  return uniqueSubjects.length ? uniqueSubjects : ["Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia"];
+}
+
+function fillClassGradesSubjectSelect(cls) {
+  const select = $("class-grades-subject");
+  if (!select) return;
+  const oldVal = select.value;
+  const subjects = getSubjectsForClass(cls);
+  select.innerHTML = subjects
+    .map(subj => `<option value="${escapeHtml(subj)}">${escapeHtml(subj)}</option>`)
+    .join("");
+  if (subjects.includes(oldVal)) select.value = oldVal;
 }
 
 function renderClassGradesSheet() {
   const body = $("class-grades-body");
-  if (!body) return;
+  if (!body || !canManageClassGrades()) return;
 
   const classId = $("class-grades-class")?.value || "";
-  const subject = String($("class-grades-subject")?.value || "Língua Portuguesa").trim();
-  const period = $("class-grades-period")?.value || "1º Bimestre";
-
-  if (!classId) {
-    body.innerHTML = '<tr><td colspan="4">Selecione uma turma para lançar ou conferir notas.</td></tr>';
+  const cls = getScopedClasses().find(c => c.id === classId) || null;
+  if (!cls) {
+    if ($("class-grades-subject")) $("class-grades-subject").innerHTML = "";
+    body.innerHTML = '<tr><td colspan="7">Selecione uma turma para lançar ou editar notas dos alunos.</td></tr>';
     return;
   }
 
-  const students = getEnrolledStudentsForClass(classId);
-  const callMap = cachedCallNumbers[classId] || {};
+  fillClassGradesSubjectSelect(cls);
+  const subject = $("class-grades-subject")?.value || getSubjectsForClass(cls)[0] || "Língua Portuguesa";
+  const students = getStudentsForClass(cls.id);
+  const periods = ["1º Bimestre", "2º Bimestre", "3º Bimestre", "4º Bimestre"];
+
+  if (!students.length) {
+    body.innerHTML = '<tr><td colspan="7">Nenhum aluno matriculado nesta turma.</td></tr>';
+    return;
+  }
 
   body.innerHTML = students.map((stu, idx) => {
-    const callNum = callMap[stu.id] || (idx + 1);
-    const currentScore = getGradeValue(classId, subject, period, stu.id);
+    const b1 = getGradeValue(stu.id, cls.id, subject, periods[0]);
+    const b2 = getGradeValue(stu.id, cls.id, subject, periods[1]);
+    const b3 = getGradeValue(stu.id, cls.id, subject, periods[2]);
+    const b4 = getGradeValue(stu.id, cls.id, subject, periods[3]);
+    const avg = computeAverage([b1, b2, b3, b4]);
+    const numAvg = Number(avg);
+    const statusLabel = Number.isFinite(numAvg)
+      ? (numAvg >= 6.0 ? "Aprovado" : "Recuperação")
+      : "—";
+
+    const renderScoreInput = (periodLabel, val) =>
+      `<input type="number" step="0.1" min="0" max="10" style="width:74px;" data-grade-student="${escapeHtml(stu.id)}" data-grade-period="${escapeHtml(periodLabel)}" value="${escapeHtml(val)}" placeholder="0.0">`;
+
     return `<tr>
-      <td>${escapeHtml(String(callNum))}</td>
+      <td><strong>${idx + 1}</strong></td>
       <td><strong>${escapeHtml(stu.full_name)}</strong></td>
-      <td>
-        <input
-          type="number"
-          step="0.1"
-          min="0"
-          max="10"
-          data-grade-student="${escapeHtml(stu.id)}"
-          value="${escapeHtml(currentScore)}"
-          placeholder="0,0 a 10,0"
-          style="max-width:120px;"
-        >
-      </td>
-      <td><span class="muted small">Lançamento administrativo (${escapeHtml(period)})</span></td>
+      <td>${renderScoreInput(periods[0], b1)}</td>
+      <td>${renderScoreInput(periods[1], b2)}</td>
+      <td>${renderScoreInput(periods[2], b3)}</td>
+      <td>${renderScoreInput(periods[3], b4)}</td>
+      <td><strong>${escapeHtml(avg)}</strong> <span class="muted small">(${escapeHtml(statusLabel)})</span></td>
     </tr>`;
-  }).join("") || '<tr><td colspan="4">Nenhum aluno ativo matriculado nesta turma.</td></tr>';
+  }).join("");
 }
 
-$("class-grades-class")?.addEventListener("change", renderClassGradesSheet);
-$("class-grades-subject")?.addEventListener("input", renderClassGradesSheet);
-$("class-grades-period")?.addEventListener("change", renderClassGradesSheet);
+$("class-grades-class")?.addEventListener("change", () => {
+  renderClassGradesSheet();
+});
+
+$("class-grades-subject")?.addEventListener("change", () => {
+  renderClassGradesSheet();
+});
+
+$("class-grades-body")?.addEventListener("input", e => {
+  const input = e.target.closest("[data-grade-student]");
+  if (!input) return;
+  const row = input.closest("tr");
+  if (!row) return;
+  const inputs = Array.from(row.querySelectorAll("[data-grade-student]"));
+  const avg = computeAverage(inputs.map(el => el.value));
+  const numAvg = Number(avg);
+  const statusLabel = Number.isFinite(numAvg)
+    ? (numAvg >= 6.0 ? "Aprovado" : "Recuperação")
+    : "—";
+  const lastCell = row.lastElementChild;
+  if (lastCell) {
+    lastCell.innerHTML = `<strong>${escapeHtml(avg)}</strong> <span class="muted small">(${escapeHtml(statusLabel)})</span>`;
+  }
+});
 
 $("save-class-grades-btn")?.addEventListener("click", async () => {
-  if (!canManageClassDropdown()) {
-    notice("Apenas Secretário escolar e Gestor escolar podem informar notas por turma.", true);
+  if (!canManageClassGrades()) {
+    notice("Apenas Professor, Gestor escolar ou Secretário escolar podem salvar notas.", true);
     return;
   }
-
   const classId = $("class-grades-class")?.value || "";
-  const subject = String($("class-grades-subject")?.value || "").trim();
-  const period = $("class-grades-period")?.value || "1º Bimestre";
-
-  if (!classId || !subject) {
-    notice("Selecione a turma e informe o componente/disciplina.", true);
+  const cls = getScopedClasses().find(c => c.id === classId);
+  if (!cls) {
+    notice("Selecione uma turma antes de salvar as notas.", true);
+    return;
+  }
+  const subject = $("class-grades-subject")?.value;
+  if (!subject) {
+    notice("Selecione a disciplina/componente.", true);
     return;
   }
 
-  const inputs = [...document.querySelectorAll("#class-grades-body [data-grade-student]")];
-  const entries = [];
-
-  for (const inp of inputs) {
-    const rawVal = String(inp.value || "").trim().replace(",", ".");
-    if (rawVal === "") continue;
-    const numScore = Number(rawVal);
-    if (!Number.isFinite(numScore) || numScore < 0 || numScore > 10) {
-      notice("Informe notas válidas entre 0 e 10.", true);
-      return;
-    }
-    entries.push({
-      id: `grade-${classId}-${subject}-${period}-${inp.dataset.gradeStudent}`,
-      class_id: classId,
-      student_id: inp.dataset.gradeStudent,
-      subject,
-      period,
-      score: Math.round(numScore * 10) / 10,
-      recorded_by: currentProfile?.id || null,
-      recorded_by_role: currentProfile?.role || null,
-      updated_at: new Date().toISOString()
-    });
-  }
-
-  if (!entries.length) {
-    notice("Preencha ao menos uma nota antes de salvar.", true);
-    return;
-  }
-
-  try {
-    if (supabase) {
-      const dbRows = entries.map(item => ({
-        class_id: item.class_id,
-        student_id: item.student_id,
-        subject: item.subject,
-        period: item.period,
-        score: item.score,
-        recorded_by: item.recorded_by
-      }));
-      const { error } = await supabase
-        .from("student_grades")
-        .upsert(dbRows, { onConflict: "class_id,student_id,subject,period" });
-      if (error) {
-        console.warn("Tabela student_grades não aplicada no remoto; mantendo localmente:", formatSupabaseError(error));
+  const gradeInputs = Array.from(document.querySelectorAll("#class-grades-body [data-grade-student]"));
+  for (const inp of gradeInputs) {
+    const raw = String(inp.value || "").trim();
+    if (raw !== "") {
+      const num = Number(raw.replace(",", "."));
+      if (!Number.isFinite(num) || num < 0 || num > 10) {
+        notice(`Nota inválida ("${raw}"): informe um valor entre 0 e 10.`, true);
+        inp.focus();
+        return;
       }
     }
-
-    const keysSet = new Set(entries.map(e => `${e.class_id}|${e.student_id}|${e.subject.toLowerCase()}|${e.period}`));
-    cachedGrades = [
-      ...entries,
-      ...cachedGrades.filter(
-        g => !keysSet.has(`${g.class_id}|${g.student_id}|${String(g.subject || "").toLowerCase()}|${g.period}`)
-      )
-    ];
-    saveLocalJson(getScopedStorageKey(GRADES_STORAGE_KEY), cachedGrades);
-    renderClassGradesSheet();
-    notice(`Notas de ${subject} (${period}) salvas para ${entries.length} estudante(s).`);
-  } catch (err) {
-    console.error("Erro ao salvar notas da turma:", formatSupabaseError(err), err);
-    notice(`Não foi possível salvar as notas (${formatSupabaseError(err)}).`, true);
   }
+
+  for (const inp of gradeInputs) {
+    const studentId = inp.dataset.gradeStudent;
+    const period = inp.dataset.gradePeriod;
+    await setGradeValue(studentId, cls.id, subject, period, inp.value);
+  }
+
+  renderClassGradesSheet();
+  notice(`Notas de "${subject}" salvas para a turma "${cls.name}".`);
 });
 
-// --- 3. ALOCAR ESTUDANTE EM TURMA ---
-function renderAllocateStudentTab() {
-  const scopedStudents = getScopedStudents();
-  const scopedClasses = getScopedClasses();
+// --- NÚMERO DE CHAMADA NA TURMA (PROFESSOR, GESTOR E SECRETÁRIO ESCOLAR) ---
+const CALL_NUMBERS_STORAGE_KEY = "ge_numeros_chamada_turma_v1";
+let cachedCallNumbers = loadLocalJson(getScopedStorageKey(CALL_NUMBERS_STORAGE_KEY), {});
 
-  fillSelect(
-    "allocate-student-select",
-    scopedStudents,
-    s => `${s.full_name} — ${getStudentStatusLabel(s)}`,
-    "Selecione o estudante"
-  );
-  fillSelect(
-    "allocate-class-select",
-    scopedClasses,
-    c => formatClassLabel(c),
-    "Selecione a turma"
-  );
-  if ($("allocate-school-year") && !$("allocate-school-year").value) {
-    $("allocate-school-year").value = new Date().getFullYear();
-  }
+function canManageCallNumbers() {
+  return ["professor", "gestor", "secretario_escolar"].includes(currentProfile?.role) && hasBoundSchoolUnit();
 }
 
-$("allocate-student-form")?.addEventListener("submit", async e => {
-  e.preventDefault();
-  if (!supabase || !canManageClassDropdown()) return;
-
-  const raw = formObject(e.target);
-  const studentId = raw.student_id;
-  const classId = raw.class_id;
-  const schoolYear = Number(raw.school_year) || new Date().getFullYear();
-  const usesTransportFlag = raw.uses_school_transport === "true";
-
-  const targetClass = getScopedClasses().find(c => c.id === classId);
-  if (!studentId || !targetClass) {
-    notice("Selecione o estudante e a turma de destino.", true);
-    return;
-  }
-
-  const targetIsAee = isAeeClass(targetClass);
-  const sameYearEnrollments = cachedEnrollments.filter(
-    en => en.student_id === studentId && Number(en.school_year) === schoolYear && en.status !== "cancelada"
-  );
-  if (sameYearEnrollments.some(en => en.class_id === classId)) {
-    notice("O estudante já está alocado nesta turma no ano letivo informado.", true);
-    return;
-  }
-  const sameCategoryCount = sameYearEnrollments.filter(en => {
-    const existingClass = cachedClasses.find(c => c.id === en.class_id);
-    return isAeeClass(existingClass) === targetIsAee;
-  }).length;
-  if (sameCategoryCount >= 1) {
-    notice(
-      targetIsAee
-        ? "O estudante já possui turma de AEE neste ano letivo."
-        : "O estudante já possui turma regular neste ano letivo.",
-      true
-    );
-    return;
-  }
-
-  try {
-    const { error } = await supabase.from("enrollments").insert({
-      student_id: studentId,
-      class_id: classId,
-      school_year: schoolYear,
-      uses_school_transport: usesTransportFlag,
-      status: "ativa"
-    });
-    if (error) throw error;
-
-    e.target.reset();
-    if ($("allocate-school-year")) $("allocate-school-year").value = new Date().getFullYear();
-    notice(`Estudante alocado na turma "${targetClass.name}" com sucesso.`);
-    await loadAll();
-    renderAllocateStudentTab();
-  } catch (err) {
-    console.error("Erro ao alocar estudante:", formatSupabaseError(err), err);
-    notice(`Não foi possível alocar o estudante (${formatSupabaseError(err)}).`, true);
-  }
-});
-
-// --- 4. REMANEJAR ESTUDANTES ENTRE TURMAS ---
-function renderReallocateOriginStudents() {
-  const originClassId = $("reallocate-origin-class")?.value || "";
-  const tbody = $("reallocate-students-body");
-  if (!tbody) return;
-
-  if (!originClassId) {
-    selectedReallocateStudentIds.clear();
-    tbody.innerHTML = '<tr><td colspan="3">Selecione a turma de origem para listar os estudantes.</td></tr>';
-    return;
-  }
-
-  const students = getEnrolledStudentsForClass(originClassId);
-  tbody.innerHTML = students.map(stu => {
-    const checked = selectedReallocateStudentIds.has(stu.id);
-    return `<tr>
-      <td>
-        <input type="checkbox" data-reallocate-student="${escapeHtml(stu.id)}" ${checked ? "checked" : ""}>
-      </td>
-      <td><strong>${escapeHtml(stu.full_name)}</strong></td>
-      <td>${escapeHtml(formatCpf(stu.cpf))}</td>
-    </tr>`;
-  }).join("") || '<tr><td colspan="3">Nenhum estudante matriculado nesta turma.</td></tr>';
+function getCallNumberMapForClass(classId) {
+  if (!classId) return {};
+  return cachedCallNumbers[classId] && typeof cachedCallNumbers[classId] === "object"
+    ? cachedCallNumbers[classId]
+    : {};
 }
 
-function renderReallocateTab() {
-  const scopedClasses = getScopedClasses();
-  fillSelect("reallocate-origin-class", scopedClasses, c => formatClassLabel(c), "Turma de origem");
-  fillSelect("reallocate-target-class", scopedClasses, c => formatClassLabel(c), "Turma de destino");
-  renderReallocateOriginStudents();
+function getStudentCallNumber(classId, studentId, fallbackIndex = 0) {
+  const map = getCallNumberMapForClass(classId);
+  const raw = map[studentId];
+  if (raw !== undefined && raw !== null && String(raw).trim() !== "") {
+    return Number(raw);
+  }
+  return fallbackIndex + 1;
 }
 
-$("reallocate-origin-class")?.addEventListener("change", () => {
-  selectedReallocateStudentIds.clear();
-  renderReallocateOriginStudents();
-});
-
-$("reallocate-students-body")?.addEventListener("change", e => {
-  const cb = e.target.closest("[data-reallocate-student]");
-  if (!cb) return;
-  const sid = cb.dataset.reallocateStudent;
-  if (cb.checked) selectedReallocateStudentIds.add(sid);
-  else selectedReallocateStudentIds.delete(sid);
-});
-
-$("reallocate-submit-btn")?.addEventListener("click", async () => {
-  if (!supabase || !canManageClassDropdown()) return;
-
-  const originClassId = $("reallocate-origin-class")?.value || "";
-  const targetClassId = $("reallocate-target-class")?.value || "";
-  const originClass = getScopedClasses().find(c => c.id === originClassId);
-  const targetClass = getScopedClasses().find(c => c.id === targetClassId);
-
-  if (!originClass || !targetClass) {
-    notice("Selecione a turma de origem e a turma de destino.", true);
-    return;
-  }
-  if (originClass.id === targetClass.id) {
-    notice("A turma de destino deve ser diferente da turma de origem.", true);
-    return;
-  }
-  if (!selectedReallocateStudentIds.size) {
-    notice("Marque ao menos um estudante para remanejar.", true);
-    return;
-  }
-
-  const studentIds = Array.from(selectedReallocateStudentIds);
-  const schoolYear = Number(targetClass.school_year) || new Date().getFullYear();
-
-  try {
-    for (const sid of studentIds) {
-      const existingOrigin = cachedEnrollments.find(
-        en => en.student_id === sid && en.class_id === originClass.id && en.status === "ativa"
-      );
-      if (existingOrigin) {
-        const { error: updErr } = await supabase
-          .from("enrollments")
-          .update({ status: "remanejada" })
-          .eq("id", existingOrigin.id);
-        if (updErr) throw updErr;
-      }
-
-      const alreadyInTarget = cachedEnrollments.some(
-        en => en.student_id === sid && en.class_id === targetClass.id && en.status === "ativa"
-      );
-      if (!alreadyInTarget) {
-        const { error: insErr } = await supabase.from("enrollments").insert({
-          student_id: sid,
-          class_id: targetClass.id,
-          school_year: schoolYear,
-          uses_school_transport: Boolean(existingOrigin?.uses_school_transport),
-          status: "ativa"
-        });
-        if (insErr) throw insErr;
-      }
-    }
-
-    selectedReallocateStudentIds.clear();
-    notice(`${studentIds.length} estudante(s) remanejado(s) de "${originClass.name}" para "${targetClass.name}".`);
-    await loadAll();
-    renderReallocateTab();
-  } catch (err) {
-    console.error("Erro ao remanejar estudantes:", formatSupabaseError(err), err);
-    notice(`Não foi possível concluir o remanejamento (${formatSupabaseError(err)}).`, true);
-  }
-});
-
-// --- 5. GERENCIAR NÚMERO DE CHAMADA E IMPRIMIR LISTA NOMINAL POR TURMA ---
 function renderCallNumberSheet() {
-  const classId = $("call-number-class")?.value || "";
-  const tbody = $("call-number-body");
-  if (!tbody) return;
+  const body = $("call-number-body");
+  if (!body || !canManageCallNumbers()) return;
 
-  if (!classId) {
-    tbody.innerHTML = '<tr><td colspan="4">Selecione uma turma para gerenciar os números de chamada.</td></tr>';
+  const classId = $("call-number-class")?.value || "";
+  const cls = getScopedClasses().find(c => c.id === classId) || null;
+  if (!cls) {
+    body.innerHTML = '<tr><td colspan="4">Selecione uma turma para definir ou reordenar os números de chamada.</td></tr>';
     return;
   }
 
-  const students = getEnrolledStudentsForClass(classId);
-  const callMap = cachedCallNumbers[classId] || {};
+  const students = getStudentsForClass(cls.id).sort((a, b, arr) => {
+    const idxA = getStudentsForClass(cls.id).indexOf(a);
+    const idxB = getStudentsForClass(cls.id).indexOf(b);
+    const nA = getStudentCallNumber(cls.id, a.id, idxA);
+    const nB = getStudentCallNumber(cls.id, b.id, idxB);
+    if (nA !== nB) return nA - nB;
+    return String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR");
+  });
 
-  tbody.innerHTML = students.map((stu, idx) => {
-    const numVal = callMap[stu.id] || (idx + 1);
+  if (!students.length) {
+    body.innerHTML = '<tr><td colspan="4">Nenhum aluno matriculado nesta turma.</td></tr>';
+    return;
+  }
+
+  body.innerHTML = students.map((stu, idx) => {
+    const currentNum = getStudentCallNumber(cls.id, stu.id, idx);
     return `<tr>
       <td>
         <input
           type="number"
           min="1"
           max="999"
+          style="width:78px;"
           data-call-student="${escapeHtml(stu.id)}"
-          value="${escapeHtml(String(numVal))}"
-          style="max-width:85px;"
+          value="${escapeHtml(String(currentNum))}"
         >
       </td>
       <td><strong>${escapeHtml(stu.full_name)}</strong></td>
       <td>${escapeHtml(formatCpf(stu.cpf))}</td>
-      <td>${isPcdStudent(stu) ? "Sim" : "Não"}</td>
+      <td>${escapeHtml(getStudentStatusLabel(stu))}</td>
     </tr>`;
-  }).join("") || '<tr><td colspan="4">Nenhum estudante matriculado nesta turma.</td></tr>';
+  }).join("");
 }
 
-$("call-number-class")?.addEventListener("change", renderCallNumberSheet);
+$("call-number-class")?.addEventListener("change", () => {
+  renderCallNumberSheet();
+});
 
-$("call-number-auto-btn")?.addEventListener("click", () => {
+$("auto-order-call-numbers-btn")?.addEventListener("click", () => {
+  if (!canManageCallNumbers()) {
+    notice("Apenas Professor, Gestor escolar ou Secretário escolar podem ordenar a chamada.", true);
+    return;
+  }
   const classId = $("call-number-class")?.value || "";
-  if (!classId) {
+  const cls = getScopedClasses().find(c => c.id === classId);
+  if (!cls) {
     notice("Selecione uma turma primeiro.", true);
     return;
   }
-  const alphabetical = [...getEnrolledStudentsForClass(classId)].sort((a, b) =>
+
+  const alphabetical = getStudentsForClass(cls.id).sort((a, b) =>
     String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR")
   );
   const nextMap = {};
-  alphabetical.forEach((stu, idx) => {
-    nextMap[stu.id] = idx + 1;
+  alphabetical.forEach((stu, i) => {
+    nextMap[stu.id] = i + 1;
   });
-  cachedCallNumbers[classId] = nextMap;
-  saveLocalJson(getScopedStorageKey(CALL_NUMBERS_STORAGE_KEY), cachedCallNumbers);
-  renderCallNumberSheet();
-  notice("Números de chamada gerados em ordem alfabética (1..N).");
-});
-
-$("call-number-save-btn")?.addEventListener("click", () => {
-  if (!canManageClassDropdown()) return;
-  const classId = $("call-number-class")?.value || "";
-  if (!classId) {
-    notice("Selecione uma turma.", true);
-    return;
-  }
-  const nextMap = {};
-  document.querySelectorAll("#call-number-body [data-call-student]").forEach(inp => {
-    const sid = inp.dataset.callStudent;
-    const n = Number(inp.value);
-    if (sid && Number.isFinite(n) && n > 0) {
-      nextMap[sid] = Math.floor(n);
-    }
-  });
-  cachedCallNumbers[classId] = nextMap;
-  saveLocalJson(getScopedStorageKey(CALL_NUMBERS_STORAGE_KEY), cachedCallNumbers);
-  renderCallNumberSheet();
-  notice("Números de chamada salvos com sucesso.");
-});
-
-$("call-number-print-btn")?.addEventListener("click", () => {
-  const classId = $("call-number-class")?.value || "";
-  const cls = getScopedClasses().find(c => c.id === classId);
-  if (!cls) {
-    notice("Selecione uma turma para imprimir a lista nominal.", true);
-    return;
-  }
-  const schoolName = cls.schools?.name || cachedSchools.find(s => s.id === cls.school_id)?.name || "Unidade Escolar";
-  const students = getEnrolledStudentsForClass(classId);
-  const callMap = cachedCallNumbers[classId] || {};
-
-  const rowsHtml = students.map((stu, idx) => `<tr>
-    <td>${escapeHtml(String(callMap[stu.id] || (idx + 1)))}</td>
-    <td>${escapeHtml(stu.full_name)}</td>
-    <td>${escapeHtml(formatCpf(stu.cpf))}</td>
-    <td></td>
-  </tr>`).join("");
-
-  printHtmlDocument(
-    `Lista Nominal - ${cls.name}`,
-    `<div class="sheet">
-      <h1>Lista Nominal de Estudantes — ${escapeHtml(cls.name)}</h1>
-      <div class="meta">Unidade: ${escapeHtml(schoolName)} · Etapa: ${escapeHtml(cls.grade_level || "—")} · Turno: ${escapeHtml(cls.shift || "—")} · Ano: ${escapeHtml(String(cls.school_year || ""))}</div>
-      <table>
-        <thead>
-          <tr><th>Nº Chamada</th><th>Nome do Estudante</th><th>CPF</th><th>Assinatura / Observação</th></tr>
-        </thead>
-        <tbody>${rowsHtml || '<tr><td colspan="4">Sem alunos matriculados.</td></tr>'}</tbody>
-      </table>
-    </div>`
-  );
-});
-
-// --- 6. BOLETIM INDIVIDUAL, BOLETIM POR TURMA E HISTÓRICO ESCOLAR ---
-function buildStudentBulletinSheet(student) {
-  const school = cachedSchools.find(s => s.id === student.school_id);
-  const studentEnrollments = cachedEnrollments.filter(en => en.student_id === student.id);
-  const activeEnr = studentEnrollments.find(en => en.status === "ativa") || studentEnrollments[0];
-  const cls = activeEnr ? cachedClasses.find(c => c.id === activeEnr.class_id) : null;
-  const studentGrades = cachedGrades.filter(g => g.student_id === student.id);
-
-  const gradeRows = studentGrades.length
-    ? studentGrades.map(g => `<tr>
-        <td>${escapeHtml(g.subject || "—")}</td>
-        <td>${escapeHtml(g.period || "—")}</td>
-        <td><strong>${escapeHtml(String(g.score ?? "—"))}</strong></td>
-      </tr>`).join("")
-    : `<tr><td colspan="3">Sem notas lançadas no sistema para este estudante.</td></tr>`;
-
-  return `<div class="sheet">
-    <h1>Boletim Escolar Individual</h1>
-    <div class="meta">
-      <strong>Estudante:</strong> ${escapeHtml(student.full_name)} · <strong>CPF:</strong> ${escapeHtml(formatCpf(student.cpf))}<br>
-      <strong>Unidade Escolar:</strong> ${escapeHtml(school?.name || student.schools?.name || "—")} · <strong>Turma:</strong> ${escapeHtml(cls?.name || "Não enturmado")}
-    </div>
-    <table>
-      <thead><tr><th>Componente / Disciplina</th><th>Período</th><th>Nota</th></tr></thead>
-      <tbody>${gradeRows}</tbody>
-    </table>
-  </div>`;
-}
-
-function renderBulletinIndividualTab() {
-  fillSelect("bulletin-student-select", getScopedStudents(), s => `${s.full_name}${s.cpf ? ` · ${formatCpf(s.cpf)}` : ""}`, "Selecione o estudante");
-  const studentId = $("bulletin-student-select")?.value || "";
-  const student = getScopedStudents().find(s => s.id === studentId);
-  const preview = $("bulletin-individual-preview");
-  if (!preview) return;
-
-  if (!student) {
-    preview.innerHTML = '<p class="muted">Selecione um estudante para visualizar o boletim individual.</p>';
-    return;
-  }
-  preview.innerHTML = buildStudentBulletinSheet(student);
-}
-
-$("bulletin-student-select")?.addEventListener("change", renderBulletinIndividualTab);
-$("bulletin-individual-print-btn")?.addEventListener("click", () => {
-  const studentId = $("bulletin-student-select")?.value || "";
-  const student = getScopedStudents().find(s => s.id === studentId);
-  if (!student) {
-    notice("Selecione um estudante para emitir o boletim individual.", true);
-    return;
-  }
-  printHtmlDocument(`Boletim Individual - ${student.full_name}`, buildStudentBulletinSheet(student));
-});
-
-function renderBulletinClassTab() {
-  fillSelect("bulletin-class-select", getScopedClasses(), c => formatClassLabel(c), "Selecione a turma");
-  const classId = $("bulletin-class-select")?.value || "";
-  const preview = $("bulletin-class-preview");
-  if (!preview) return;
-
-  if (!classId) {
-    preview.innerHTML = '<p class="muted">Selecione uma turma para gerar o boletim coletivo.</p>';
-    return;
-  }
-
-  const students = getEnrolledStudentsForClass(classId);
-  preview.innerHTML = students.map(buildStudentBulletinSheet).join("") || '<p class="muted">Nenhum estudante matriculado nesta turma.</p>';
-}
-
-$("bulletin-class-select")?.addEventListener("change", renderBulletinClassTab);
-$("bulletin-class-print-btn")?.addEventListener("click", () => {
-  const classId = $("bulletin-class-select")?.value || "";
-  const cls = getScopedClasses().find(c => c.id === classId);
-  if (!cls) {
-    notice("Selecione uma turma para emitir o boletim por turma.", true);
-    return;
-  }
-  const students = getEnrolledStudentsForClass(classId);
-  const sheets = students.map(buildStudentBulletinSheet).join("");
-  if (!sheets) {
-    notice("Não há estudantes matriculados nesta turma.", true);
-    return;
-  }
-  printHtmlDocument(`Boletins - ${cls.name}`, sheets);
-});
-
-function buildStudentHistoryHtml(student) {
-  const school = cachedSchools.find(s => s.id === student.school_id);
-  const enrollments = cachedEnrollments.filter(en => en.student_id === student.id);
-
-  const historyRows = enrollments.length
-    ? enrollments.map(en => {
-        const cls = cachedClasses.find(c => c.id === en.class_id);
-        const enSchool = cachedSchools.find(s => s.id === cls?.school_id) || school;
-        return `<tr>
-          <td>${escapeHtml(String(en.school_year || "—"))}</td>
-          <td>${escapeHtml(enSchool?.name || "—")}</td>
-          <td>${escapeHtml(cls?.grade_level || "—")}</td>
-          <td>${escapeHtml(cls?.name || "—")}</td>
-          <td>${escapeHtml(en.status || "—")}</td>
-        </tr>`;
-      }).join("")
-    : `<tr><td colspan="5">Sem registros de percurso escolar lançados.</td></tr>`;
-
-  return `<div class="sheet">
-    <h1>Histórico Escolar</h1>
-    <div class="meta">
-      <strong>Estudante:</strong> ${escapeHtml(student.full_name)} · <strong>CPF:</strong> ${escapeHtml(formatCpf(student.cpf))}<br>
-      <strong>Nascimento:</strong> ${escapeHtml(student.birth_date || "—")} · <strong>Responsável:</strong> ${escapeHtml(student.guardian_name || "—")}<br>
-      <strong>Unidade Atual:</strong> ${escapeHtml(school?.name || student.schools?.name || "—")}
-    </div>
-    <table>
-      <thead><tr><th>Ano Letivo</th><th>Unidade Escolar</th><th>Etapa / Série</th><th>Turma</th><th>Situação</th></tr></thead>
-      <tbody>${historyRows}</tbody>
-    </table>
-  </div>`;
-}
-
-function renderSchoolHistoryTab() {
-  fillSelect("history-student-select", getScopedStudents(), s => `${s.full_name}${s.cpf ? ` · ${formatCpf(s.cpf)}` : ""}`, "Selecione o estudante");
-  const studentId = $("history-student-select")?.value || "";
-  const student = getScopedStudents().find(s => s.id === studentId);
-  const preview = $("history-student-preview");
-  if (!preview) return;
-
-  if (!student) {
-    preview.innerHTML = '<p class="muted">Selecione um estudante para visualizar o histórico escolar.</p>';
-    return;
-  }
-  preview.innerHTML = buildStudentHistoryHtml(student);
-}
-
-$("history-student-select")?.addEventListener("change", renderSchoolHistoryTab);
-$("history-print-btn")?.addEventListener("click", () => {
-  const studentId = $("history-student-select")?.value || "";
-  const student = getScopedStudents().find(s => s.id === studentId);
-  if (!student) {
-    notice("Selecione um estudante para emitir o histórico escolar.", true);
-    return;
-  }
-  printHtmlDocument(`Histórico Escolar - ${student.full_name}`, buildStudentHistoryHtml(student));
-});
-
-$("sidebar-turma-toggle")?.addEventListener("click", e => {
-  e.stopPropagation();
-  if (!canManageClassDropdown()) return;
-  const isOpen = $("sidebar-turma-dropdown")?.classList.contains("open");
-  setSidebarClassDropdownOpen(!isOpen);
-});
-
-const _origGo = go;
-go = function extendedGo(page) {
-  if ((CLASS_MENU_PAGES.has(page) || EXTENDED_STUDENT_PAGES.has(page)) && !canManageClassDropdown()) {
-    notice("Essa opção está disponível apenas para Gestor escolar e Secretário escolar vinculados a uma unidade escolar.", true);
-    page = "inicio";
-  }
-
-  _origGo(page);
-
-  document.querySelectorAll(".sidebar-subitem[data-page]").forEach(sub => {
-    sub.classList.toggle("active", sub.dataset.page === page);
-  });
-
-  const isClassSubPage = CLASS_MENU_PAGES.has(page) || page === "turmas";
-  $("sidebar-turma-toggle")?.classList.toggle("active", isClassSubPage);
-  if (CLASS_MENU_PAGES.has(page)) {
-    setSidebarClassDropdownOpen(true);
-  }
-
-  const pageTitles = {
-    "emitir-boletim-individual": "Aluno · Emitir Boletim Individual",
-    "emitir-boletim-turma": "Aluno · Emitir Boletim por Turma",
-    "emitir-historico-escolar": "Aluno · Emitir Histórico Escolar",
-    "atualizar-ficha-servidor": "Turma · Atualizar Ficha do Servidor",
-    "informar-nota-turma": "Turma · Informar Nota por Turma",
-    "alocar-estudante-turma": "Turma · Alocar Estudante em Turma",
-    "remanejar-estudantes-turmas": "Turma · Remanejar Estudantes Entre Turmas",
-    "gerenciar-numero-chamada": "Turma · Gerenciar Número de Chamada dos Estudantes"
+  cachedCallNumbers = {
+    ...cachedCallNumbers,
+    [cls.id]: nextMap
   };
-  if (pageTitles[page] && $("page-title")) {
-    $("page-title").textContent = pageTitles[page];
-  }
-
-  if (page === "atualizar-ficha-servidor") renderStaffSearchResults();
-  if (page === "informar-nota-turma") {
-    fillSelect("class-grades-class", getScopedClasses(), c => formatClassLabel(c), "Selecione a turma");
-    renderClassGradesSheet();
-  }
-  if (page === "alocar-estudante-turma") renderAllocateStudentTab();
-  if (page === "remanejar-estudantes-turmas") renderReallocateTab();
-  if (page === "gerenciar-numero-chamada") {
-    fillSelect("call-number-class", getScopedClasses(), c => formatClassLabel(c), "Selecione a turma");
-    renderCallNumberSheet();
-  }
-  if (page === "emitir-boletim-individual") renderBulletinIndividualTab();
-  if (page === "emitir-boletim-turma") renderBulletinClassTab();
-  if (page === "emitir-historico-escolar") renderSchoolHistoryTab();
-};
-
-const _origHydrate = hydrateUserScopedCache;
-hydrateUserScopedCache = function extendedHydrateUserScopedCache() {
-  _origHydrate();
-  hydrateExtendedCaches();
-};
-
-const _origReset = resetAppStateOnSignOut;
-resetAppStateOnSignOut = function extendedResetAppStateOnSignOut() {
-  cachedGrades = [];
-  cachedCallNumbers = {};
-  cachedStaffUpdates = {};
-  selectedReallocateStudentIds.clear();
-  setSidebarClassDropdownOpen(false);
-  $("staff-edit-box")?.classList.add("hidden");
-  _origReset();
-};
-
-const today = getTodayIso();
-document.querySelectorAll('input[type="date"]').forEach(d => {
-  if (d.name !== "birth_date" && d.name !== "expires_at") d.value = today;
+  saveLocalJson(getScopedStorageKey(CALL_NUMBERS_STORAGE_KEY), cachedCallNumbers);
+  renderCallNumberSheet();
+  notice(`Numeração de 1 a ${alphabetical.length} gerada em ordem alfabética. Clique em "Salvar Números de Chamada" para confirmar.`);
 });
-document.querySelectorAll('input[name="school_year"]').forEach(y => y.value = new Date().getFullYear());
-if ($("census-year-input")) $("census-year-input").value = new Date().getFullYear();
 
-
-// ============================================================================
-// PAINEL DA TURMA (ESTILO IMAGEM: CONFIGURAÇÕES, ALERTAS, ALUNOS, CARACTERÍSTICAS)
-// ============================================================================
-let activeClassPanelId = "";
-let activeClassPanelTab = "inicio";
-let classPanelPageSize = 50;
-let classPanelSearchQuery = "";
-
-function openClassDashboard(classId, tab = "inicio") {
-  const cls = cachedClasses.find(c => c.id === classId) || getScopedClasses()[0];
-  if (!cls) return;
-  activeClassPanelId = cls.id;
-  activeClassPanelTab = tab || "inicio";
-  classPanelSearchQuery = "";
-  const searchEl = $("class-panel-search");
-  if (searchEl) searchEl.value = "";
-  renderClassDashboard();
-  const panelEl = $("class-panel-dashboard");
-  if (panelEl) {
-    panelEl.classList.remove("hidden");
-    panelEl.scrollIntoView({ behavior: "smooth", block: "start" });
+$("save-call-numbers-btn")?.addEventListener("click", () => {
+  if (!canManageCallNumbers()) {
+    notice("Apenas Professor, Gestor escolar ou Secretário escolar podem salvar números de chamada.", true);
+    return;
   }
-}
-
-function closeClassDashboard() {
-  activeClassPanelId = "";
-  $("class-panel-dashboard")?.classList.add("hidden");
-}
-
-function getStudentSexLabel(student) {
-  const raw = String(
-    student?.sex || student?.gender || student?.sexo || student?.genero || ""
-  ).trim().toLowerCase();
-  if (raw.startsWith("f")) return "Feminino";
-  if (raw.startsWith("m")) return "Masculino";
-  return "Não informado";
-}
-
-function renderClassDashboard() {
-  const panelEl = $("class-panel-dashboard");
-  if (!panelEl) return;
-
-  const scopedClasses = getScopedClasses();
-  const cls =
-    cachedClasses.find(c => c.id === activeClassPanelId) ||
-    scopedClasses[0] ||
-    null;
-
+  const classId = $("call-number-class")?.value || "";
+  const cls = getScopedClasses().find(c => c.id === classId);
   if (!cls) {
-    panelEl.classList.add("hidden");
+    notice("Selecione uma turma antes de salvar os números de chamada.", true);
     return;
   }
 
-  activeClassPanelId = cls.id;
+  const inputs = Array.from(document.querySelectorAll("#call-number-body [data-call-student]"));
+  if (!inputs.length) return;
 
-  const titleParts = [
-    cls.name || "Turma",
-    cls.shift || cls.modality || "",
-    "Aberta"
-  ].filter(Boolean);
-  if ($("class-panel-header-title")) {
-    $("class-panel-header-title").textContent = titleParts.join(" / ");
-  }
-  if ($("class-panel-breadcrumb-code")) {
-    $("class-panel-breadcrumb-code").textContent = `Painel Turma Cód.${cls.class_code || cls.id || "—"}`;
-  }
-  if ($("class-panel-id-badge")) {
-    $("class-panel-id-badge").textContent = `ID. Turma: ${cls.class_code || cls.id || "—"}`;
-  }
-
-  const classEnrollments = cachedEnrollments.filter(en => en.class_id === cls.id);
-  const activeEnrollments = classEnrollments.filter(en => en.status === "ativa");
-
-  const uniqueStudentIds = Array.from(
-    new Set(classEnrollments.map(en => en.student_id).filter(Boolean))
-  );
-  const activeStudentIds = Array.from(
-    new Set(activeEnrollments.map(en => en.student_id).filter(Boolean))
-  );
-
-  const totalUniqueCount = uniqueStudentIds.length;
-  const activeStudentsCount = activeStudentIds.length;
-
-  const classTeachersCount = cachedProfiles.filter(
-    p => p.role === "professor" && (!cls.school_id || !p.school_id || p.school_id === cls.school_id)
-  ).length;
-
-  if ($("class-panel-kpi-unique")) $("class-panel-kpi-unique").textContent = String(totalUniqueCount);
-  if ($("class-panel-kpi-active")) $("class-panel-kpi-active").textContent = String(activeStudentsCount);
-  if ($("class-panel-kpi-teachers")) $("class-panel-kpi-teachers").textContent = String(classTeachersCount);
-
-  const studentObjs = activeStudentIds
-    .map(id => cachedStudents.find(s => s.id === id))
-    .filter(Boolean);
-
-  let femCount = 0;
-  let mascCount = 0;
-  for (const st of studentObjs) {
-    const sx = getStudentSexLabel(st);
-    if (sx === "Feminino") femCount += 1;
-    else if (sx === "Masculino") mascCount += 1;
-  }
-  const denom = studentObjs.length || 1;
-  const femPct = Math.round((femCount / denom) * 100);
-  const mascPct = Math.round((mascCount / denom) * 100);
-
-  if ($("class-panel-sex-fem")) $("class-panel-sex-fem").textContent = `${femPct}% (${femCount})`;
-  if ($("class-panel-sex-masc")) $("class-panel-sex-masc").textContent = `${mascPct}% (${mascCount})`;
-
-  document.querySelectorAll("[data-class-panel-tab]").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.classPanelTab === activeClassPanelTab);
-  });
-
-  const subSection = $("class-panel-subtab-content");
-  if (subSection) {
-    if (activeClassPanelTab === "censo") {
-      subSection.classList.remove("hidden");
-      subSection.innerHTML = `<strong>Censo da Turma:</strong> Modalidade ${escapeHtml(cls.modality || "Regular")} · Etapa ${escapeHtml(cls.grade_level || "—")} · Mediação ${escapeHtml(cls.mediation_type || "Presencial")} · AEE: ${escapeHtml(cls.aee_service || "Não")}`;
-    } else if (activeClassPanelTab === "professores") {
-      subSection.classList.remove("hidden");
-      const teacher = cachedProfiles.find(p => p.id === cls.teacher_id);
-      subSection.innerHTML = `<strong>Professor Responsável:</strong> ${escapeHtml(teacher?.full_name || "Não definido")} · <strong>Total na unidade:</strong> ${classTeachersCount}`;
-    } else if (activeClassPanelTab === "monitores") {
-      subSection.classList.remove("hidden");
-      const mons = cachedMonitors.filter(m => !m.school_id || m.school_id === cls.school_id);
-      subSection.innerHTML = `<strong>Monitores Vinculados:</strong> ${mons.length ? mons.map(m => `${escapeHtml(m.monitor_name)} (${escapeHtml(m.subject)})`).join(", ") : "Nenhum monitor vinculado"}`;
-    } else if (activeClassPanelTab === "sorteio") {
-      subSection.classList.remove("hidden");
-      const pool = studentObjs.length ? studentObjs : uniqueStudentIds.map(id => cachedStudents.find(s => s.id === id)).filter(Boolean);
-      const picked = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
-      subSection.innerHTML = `<strong>Sorteio Eletrônico:</strong> ${picked ? `Estudante sorteado: <strong>${escapeHtml(picked.full_name)}</strong>` : "Sem estudantes elegíveis na turma."}`;
-    } else {
-      subSection.classList.add("hidden");
-      subSection.innerHTML = "";
-    }
-  }
-
-  const tbody = $("class-panel-students-body");
-  if (!tbody) return;
-
-  const q = String(classPanelSearchQuery || "").trim().toLowerCase();
-  const qDigits = normalizeCpf(q);
-  const callMap = cachedCallNumbers[cls.id] || {};
-
-  const rows = classEnrollments
-    .map((en, idx) => {
-      const stu = cachedStudents.find(s => s.id === en.student_id) || en.students || null;
-      const callNum = callMap[en.student_id] || (idx + 1);
-      const studentCode = stu?.student_code || stu?.code || String(1000 + ((idx * 37) % 8999));
-      const inepCode = stu?.inep_code || stu?.inep || (qDigits ? "" : "—");
-      const initials = String(stu?.full_name || "AL")
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map(p => p[0]?.toUpperCase() || "")
-        .join("");
-
-      return {
-        enrollment: en,
-        student: stu,
-        callNum,
-        studentCode,
-        inepCode,
-        initials: initials || "AL"
-      };
-    })
-    .filter(item => {
-      if (!q) return true;
-      const nameMatch = String(item.student?.full_name || "").toLowerCase().includes(q);
-      const codeMatch = String(item.studentCode || "").toLowerCase().includes(q);
-      const inepMatch = String(item.inepCode || "").toLowerCase().includes(q);
-      const cpfMatch = qDigits && normalizeCpf(item.student?.cpf).includes(qDigits);
-      return nameMatch || codeMatch || inepMatch || cpfMatch;
-    })
-    .slice(0, classPanelPageSize);
-
-  tbody.innerHTML = rows.map(item => {
-    const stuName = item.student?.full_name || "Estudante";
-    const dtMat = item.enrollment.created_at
-      ? formatBrDate(item.enrollment.created_at)
-      : formatBrDate(getTodayIso());
-    const statusLabel = item.enrollment.status === "ativa"
-      ? "Matriculado"
-      : (item.enrollment.status || "—");
-
-    return `<tr>
-      <td>${escapeHtml(String(item.callNum))}</td>
-      <td>
-        <div><strong>Cód.</strong> ${escapeHtml(String(item.studentCode))} <span title="Dados do aluno">ⓘ</span></div>
-        <div><strong>INEP:</strong> ${escapeHtml(String(item.inepCode))}</div>
-        <div><a href="#" data-class-panel-exc-mat="${escapeHtml(item.enrollment.id)}" style="color:#dc2626;text-decoration:none;">✕ Exc. Mat.</a></div>
-        <div><button type="button" class="secondary small" data-class-panel-manage-mat="${escapeHtml(item.enrollment.id)}">✓ Gerenciar matrícula ${escapeHtml(String(item.studentCode))}</button></div>
-      </td>
-      <td>
-        <div style="display:flex;align-items:flex-start;gap:10px;">
-          <span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:4px;background:#e2e8f0;color:#334155;font-weight:700;font-size:0.8rem;flex-shrink:0;">${escapeHtml(item.initials)}</span>
-          <div>
-            <div><a href="#" data-class-panel-open-student="${escapeHtml(item.student?.id || "")}" style="font-weight:700;color:#2563eb;text-decoration:none;">${escapeHtml(stuName)}</a></div>
-            <div class="muted small">Dt. Matrícula: ${escapeHtml(dtMat)}</div>
-            <div><a href="#" data-class-panel-print-student="${escapeHtml(item.student?.id || "")}" style="font-size:0.8rem;color:#2563eb;text-decoration:none;">Imp. Ficha</a></div>
-            <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
-              <span style="display:inline-block;padding:2px 6px;border-radius:3px;font-size:0.72rem;font-weight:600;background:#38bdf8;color:#ffffff;">${escapeHtml(statusLabel)}</span>
-              <span style="display:inline-block;padding:2px 6px;border-radius:3px;font-size:0.72rem;font-weight:600;background:#6b7280;color:#ffffff;">Informe Saúde</span>
-            </div>
-          </div>
-        </div>
-      </td>
-    </tr>`;
-  }).join("") || '<tr><td colspan="3">Nenhum aluno encontrado para esta turma.</td></tr>';
-}
-
-document.addEventListener("click", async e => {
-  const openPanelBtn = e.target.closest("[data-open-class-panel]");
-  if (openPanelBtn) {
-    openClassDashboard(openPanelBtn.dataset.openClassPanel, "inicio");
-    return;
-  }
-
-  const backToListBtn = e.target.closest("#class-panel-back-list");
-  if (backToListBtn) {
-    e.preventDefault();
-    closeClassDashboard();
-    return;
-  }
-
-  const toggleSubjectsBtn = e.target.closest("#class-panel-toggle-subjects");
-  if (toggleSubjectsBtn) {
-    const box = $("class-panel-subjects-box");
-    if (box) box.classList.toggle("hidden");
-    return;
-  }
-
-  const tabBtn = e.target.closest("[data-class-panel-tab]");
-  if (tabBtn) {
-    activeClassPanelTab = tabBtn.dataset.classPanelTab;
-    if (activeClassPanelTab === "alunos") {
-      go("gerenciar-aluno");
+  const updatedMap = {};
+  for (let i = 0; i < inputs.length; i++) {
+    const inp = inputs[i];
+    const studentId = inp.dataset.callStudent;
+    const parsed = Number(String(inp.value || "").trim());
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      notice(`Número de chamada inválido ("${inp.value}"): informe um número inteiro a partir de 1.`, true);
+      inp.focus();
       return;
     }
-    renderClassDashboard();
-    return;
+    updatedMap[studentId] = parsed;
   }
 
-  if (e.target.closest("#class-panel-diary-btn")) {
-    go("diario");
-    return;
-  }
-
-  if (e.target.closest("#class-panel-justifications-btn")) {
-    go("diario");
-    return;
-  }
-
-  const excMatLink = e.target.closest("[data-class-panel-exc-mat]");
-  if (excMatLink && supabase) {
-    e.preventDefault();
-    const enrId = excMatLink.dataset.classPanelExcMat;
-    if (!window.confirm("Deseja excluir esta matrícula da turma?")) return;
-    const { error } = await supabase.from("enrollments").delete().eq("id", enrId);
-    if (!error) {
-      notice("Matrícula removida da turma.");
-      await loadAll();
-      renderClassDashboard();
-    }
-    return;
-  }
-
-  const manageMatBtn = e.target.closest("[data-class-panel-manage-mat]");
-  if (manageMatBtn) {
-    go("matriculas");
-    return;
-  }
-
-  const printStuLink = e.target.closest("[data-class-panel-print-student]");
-  if (printStuLink) {
-    e.preventDefault();
-    const stu = cachedStudents.find(s => s.id === printStuLink.dataset.classPanelPrintStudent);
-    if (stu) {
-      printHtmlDocument(`Ficha do Estudante - ${stu.full_name}`, buildStudentBulletinSheet(stu));
-    }
-    return;
-  }
-
-  const openStuLink = e.target.closest("[data-class-panel-open-student]");
-  if (openStuLink) {
-    e.preventDefault();
-    go("gerenciar-aluno");
-  }
-});
-
-document.addEventListener("change", e => {
-  if (e.target?.id === "class-panel-page-size") {
-    classPanelPageSize = Number(e.target.value) || 50;
-    renderClassDashboard();
-  }
-});
-
-document.addEventListener("input", e => {
-  if (e.target?.id === "class-panel-search") {
-    classPanelSearchQuery = e.target.value || "";
-    renderClassDashboard();
-  }
+  cachedCallNumbers = {
+    ...cachedCallNumbers,
+    [cls.id]: updatedMap
+  };
+  saveLocalJson(getScopedStorageKey(CALL_NUMBERS_STORAGE_KEY), cachedCallNumbers);
+  renderCallNumberSheet();
+  notice(`Números de chamada salvos para a turma "${cls.name}".`);
 });
