@@ -278,6 +278,158 @@
         </div>
       </section>
 
+
+      <!-- PÁGINA: PAINEL DEDICADO DA TURMA (AO CLICAR EM TURMAS DA ESCOLA NO INÍCIO) -->
+      <section id="page-detalhe-turma" class="page hidden">
+        <div class="panel" style="padding: 12px 16px; margin-bottom: 14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <button type="button" id="class-detail-back-btn" class="secondary small">← Voltar ao Painel</button>
+              <strong id="class-detail-top-title" style="color:#1d4ed8;font-size:0.95rem;">📊 DISCIPLINAS &amp; CARGA HORÁRIA ▾</strong>
+              <span id="class-detail-top-meta" class="muted small"></span>
+            </div>
+            <span id="class-detail-alert-badge" title="Alertas da turma" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:#ea580c;color:#fff;font-size:0.85rem;font-weight:700;">▲</span>
+          </div>
+        </div>
+
+        <div id="class-detail-workspace" style="display:grid;grid-template-columns:230px minmax(0,1fr) 260px;gap:16px;align-items:start;">
+          <!-- COLUNA ESQUERDA: CONFIGURAÇÕES TURMA / ACOMPANHAMENTO / CONTROLE -->
+          <aside class="panel" style="padding:14px;">
+            <p style="font-size:0.78rem;font-weight:700;letter-spacing:0.04em;color:#334155;margin:0 0 8px;">CONFIGURAÇÕES TURMA</p>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+              <button type="button" class="secondary small" style="justify-content:space-between;display:flex;text-align:left;" data-class-nav="inicio"><span>🏠 Início</span><span>›</span></button>
+              <button type="button" class="secondary small" style="justify-content:space-between;display:flex;text-align:left;" data-class-nav="censo"><span>🗂 Censo</span><span>›</span></button>
+              <button type="button" class="secondary small" style="justify-content:space-between;display:flex;text-align:left;" data-class-nav="gerenciar-aluno"><span>⚡ Gerenciar Alunos</span><span>›</span></button>
+              <button type="button" class="secondary small" style="justify-content:space-between;display:flex;text-align:left;" data-class-nav="turmas"><span>👨‍🏫 Gerenciar Professores</span><span>›</span></button>
+              <button type="button" class="secondary small" style="justify-content:space-between;display:flex;text-align:left;" data-class-nav="matriz"><span>🎮 Gerenciar Monitores</span><span>›</span></button>
+              <button type="button" class="secondary small" style="justify-content:space-between;display:flex;text-align:left;" id="class-detail-lottery-btn"><span>🔀 Sorteio Eletrônico</span><span>›</span></button>
+            </div>
+
+            <div id="class-detail-id-badge" style="background:#dcfce7;border:1px solid #bbf7d0;color:#166534;font-weight:700;text-align:center;padding:10px;border-radius:8px;margin-bottom:14px;font-size:0.9rem;">
+              ID. Turma: —
+            </div>
+
+            <p style="font-size:0.78rem;font-weight:700;letter-spacing:0.04em;color:#334155;margin:0 0 8px;">ACOMPANHAMENTO</p>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px;">
+              <button type="button" class="secondary small" style="text-align:left;" data-class-nav="diario">🎯 Registro Diário de Aulas</button>
+              <button type="button" class="secondary small" style="text-align:left;" data-class-nav="diario">ℹ️ Justificativas Registradas</button>
+              <button type="button" class="secondary small" style="text-align:left;" data-class-nav="diario">☑️ Justificar ausência</button>
+              <button type="button" class="secondary small" style="text-align:left;" data-class-nav="diario">🙂 Pareceres</button>
+              <button type="button" class="secondary small" style="text-align:left;" data-class-nav="boletim-turma">✔️ Boletins</button>
+            </div>
+
+            <p style="font-size:0.78rem;font-weight:700;letter-spacing:0.04em;color:#334155;margin:0 0 8px;">CONTROLE</p>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <button type="button" class="secondary small" style="text-align:left;" id="class-detail-schedule-btn">✔️ Grade de Horários</button>
+              <button type="button" class="secondary small" style="text-align:left;" data-class-nav="informar-nota-turma">📝 Notas/Conceito ALFA.</button>
+            </div>
+          </aside>
+
+          <!-- COLUNA CENTRAL: ALERTAS E INFORMATIVOS + ALUNOS -->
+          <div class="panel" style="padding:16px;">
+            <h3 style="font-size:0.92rem;letter-spacing:0.03em;margin:0 0 10px;color:#1e293b;">ALERTAS E INFORMATIVOS</h3>
+            <div style="background:#e0f2fe;border:1px solid #bae6fd;color:#0369a1;padding:12px 14px;border-radius:8px;margin-bottom:16px;font-size:0.88rem;">
+              Mantenha os dados de sua turma atualizados
+            </div>
+
+            <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
+              <div style="background:#f8fafc;padding:10px 14px;border-bottom:1px solid #e2e8f0;font-weight:700;font-size:0.85rem;color:#334155;">
+                ⊞ ALUNOS
+              </div>
+              <div style="padding:12px 14px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;margin:0;">
+                    <span>Mostrar</span>
+                    <select id="class-detail-page-size" style="width:auto;padding:4px 8px;">
+                      <option value="25">25</option>
+                      <option value="50" selected>50</option>
+                      <option value="100">100</option>
+                    </select>
+                    <span>por página</span>
+                  </label>
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;margin:0;">
+                    <span>Localizar:</span>
+                    <input type="text" id="class-detail-search" placeholder="Search..." style="width:200px;padding:5px 9px;">
+                  </label>
+                </div>
+
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr style="background:#0f5c7a;color:#ffffff;">
+                        <th style="background:#0f5c7a;color:#ffffff;width:44px;">#</th>
+                        <th style="background:#0f5c7a;color:#ffffff;">Dados</th>
+                        <th style="background:#0f5c7a;color:#ffffff;">Aluno</th>
+                      </tr>
+                    </thead>
+                    <tbody id="class-detail-students-body"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COLUNA DIREITA: CARACTERÍSTICAS + PORCENTAGEM POR SEXO -->
+          <aside style="display:flex;flex-direction:column;gap:12px;">
+            <h3 style="font-size:0.92rem;letter-spacing:0.03em;margin:0;color:#1e293b;">CARACTERÍSTICAS</h3>
+
+            <div class="panel" style="padding:14px;margin:0;display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <strong id="class-detail-total-unique" style="font-size:1.45rem;color:#1d4ed8;display:block;line-height:1.1;">0</strong>
+                <span class="muted small">Total de alunos únicos</span>
+              </div>
+              <span style="font-size:1.5rem;color:#1d4ed8;">👥</span>
+            </div>
+
+            <div class="panel" style="padding:14px;margin:0;display:flex;align-items:center;justify-content:space-between;border:1px solid #bbf7d0;background:#f0fdf4;">
+              <div>
+                <strong id="class-detail-active-count" style="font-size:1.45rem;color:#15803d;display:block;line-height:1.1;">0</strong>
+                <span class="muted small">Matriculados / Ativos</span>
+              </div>
+              <span style="font-size:1.4rem;color:#15803d;">✅</span>
+            </div>
+
+            <div class="panel" style="padding:14px;margin:0;display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <strong id="class-detail-teachers-count" style="font-size:1.45rem;color:#1d4ed8;display:block;line-height:1.1;">0</strong>
+                <span class="muted small">Professores vinculados</span>
+              </div>
+              <span style="font-size:1.5rem;color:#1d4ed8;">🎓</span>
+            </div>
+
+            <div class="panel" style="padding:14px;margin:0;">
+              <div style="font-weight:700;font-size:0.82rem;color:#334155;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:12px;">
+                📊 PORCENTAGEM POR SEXO
+              </div>
+              <div style="display:flex;justify-content:center;align-items:center;margin:8px 0 14px;">
+                <div id="class-detail-sex-donut" style="width:154px;height:154px;border-radius:50%;background:conic-gradient(#10b981 0% 50%, #ef4444 50% 100%);display:flex;align-items:center;justify-content:center;">
+                  <div style="width:98px;height:98px;border-radius:50%;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4px;">
+                    <strong id="class-detail-sex-dominant-label" style="font-size:0.88rem;color:#0f172a;">—</strong>
+                    <span id="class-detail-sex-dominant-pct" style="font-size:0.85rem;color:#334155;font-weight:600;">0%</span>
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:6px;padding:7px 10px;">
+                  <div>
+                    <strong id="class-detail-male-count" style="display:block;font-size:0.95rem;">0</strong>
+                    <span class="muted small">Masculino</span>
+                  </div>
+                  <span style="color:#ef4444;font-size:1.15rem;">🧍</span>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:6px;padding:7px 10px;">
+                  <div>
+                    <strong id="class-detail-female-count" style="display:block;font-size:0.95rem;">0</strong>
+                    <span class="muted small">Feminino</span>
+                  </div>
+                  <span style="color:#10b981;font-size:1.15rem;">🧍‍♀️</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
       <!-- PÁGINA: LICENCIAMENTO DE CIDADES (PROPRIETÁRIO) -->
       <section id="page-cidades" class="page hidden">
         <div class="stats">
@@ -453,6 +605,13 @@
             <label>Nome completo *<input type="text" name="full_name" required placeholder="Nome completo do estudante"></label>
             <label>CPF<input type="text" name="cpf" maxlength="14" placeholder="000.000.000-00"></label>
             <label>Data de nascimento<input type="date" name="birth_date"></label>
+            <label>Sexo
+              <select name="sex">
+                <option value="">Não informado</option>
+                <option value="Feminino">Feminino</option>
+                <option value="Masculino">Masculino</option>
+              </select>
+            </label>
             <label>Cor / Raça
               <select name="race_color">
                 <option value="Não declarada">Não declarada</option>
