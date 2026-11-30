@@ -267,7 +267,6 @@ svg {
 .app {
   min-height: 100vh;
   display: flex;
-  align-items: stretch;
   width: 100%;
 }
 
@@ -378,7 +377,7 @@ svg {
   font-weight: 600;
 }
 
-/* --- MENU SUSPENSO LATERAL --- */
+/* --- MENU SUSPENSO LATERAL (OPÇÃO ALUNO) --- */
 .sidebar-dropdown {
   display: flex;
   flex-direction: column;
@@ -458,11 +457,9 @@ svg {
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* --- ÁREA PRINCIPAL E CORREÇÃO DO FLUXO --- */
 .main {
   flex: 1;
   min-width: 0;
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
@@ -476,7 +473,6 @@ svg {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  flex-shrink: 0;
 }
 
 .topbar h2 {
@@ -495,12 +491,11 @@ svg {
 }
 
 .page {
-  padding: 22px 24px 28px;
+  padding: 22px 24px;
   display: flex;
   flex-direction: column;
   gap: 18px;
   min-width: 0;
-  flex: 1 0 auto;
 }
 
 /* --- AVISOS / MENSAGENS --- */
@@ -513,7 +508,6 @@ svg {
   border: 1px solid #bbf7d0;
   font-weight: 600;
   font-size: 0.92rem;
-  flex-shrink: 0;
 }
 
 .notice.bad {
@@ -750,11 +744,6 @@ select {
   font-size: 0.9rem;
 }
 
-input[type="file"] {
-  padding: 7px 9px;
-  background: var(--surface-alt);
-}
-
 input:focus,
 select:focus {
   outline: none;
@@ -898,7 +887,6 @@ tbody tr:hover {
 /* --- RODAPÉ --- */
 footer {
   margin-top: auto;
-  flex-shrink: 0;
   padding: 14px 24px;
   font-size: 0.8rem;
   color: var(--muted);
