@@ -446,7 +446,7 @@
           <div class="panel-head">
             <div>
               <h3>Cadastro de Aluno</h3>
-              <p class="muted small">Preencha os dados pessoais e do responsável para incluir o estudante na unidade escolar.</p>
+              <p class="muted small">Preencha os dados pessoais, escolha a turma para matrícula/enturmação e conclua o cadastro.</p>
             </div>
           </div>
           <form id="student-form" class="form-grid">
@@ -472,8 +472,28 @@
             <label>Nome do responsável<input type="text" name="guardian_name" placeholder="Mãe, pai ou responsável legal"></label>
             <label>Telefone do responsável<input type="text" name="guardian_phone" placeholder="(00) 90000-0000"></label>
             <label>Unidade escolar<select name="school_id" id="student-school"></select></label>
+            <label>Turma para matrícula / enturmação (opcional)
+              <select name="class_id" id="student-class">
+                <option value="">Cadastrar sem enturmar agora</option>
+              </select>
+            </label>
+            <label>Ano letivo da matrícula
+              <input type="number" name="school_year" id="student-school-year" min="2020" max="2035" value="2026">
+            </label>
+            <label>Utiliza transporte escolar?
+              <select name="uses_school_transport" id="student-transport">
+                <option value="false">Não</option>
+                <option value="true">Sim</option>
+              </select>
+            </label>
+            <label>Situação da matrícula
+              <select name="enrollment_status" id="student-enrollment-status">
+                <option value="ativa">Ativa</option>
+                <option value="pendente">Pendente</option>
+              </select>
+            </label>
             <label style="grid-column: 1 / -1;">Observações pedagógicas / saúde<input type="text" name="notes" placeholder="Alergias, laudos ou observações gerais"></label>
-            <button type="submit" class="primary">Salvar cadastro do aluno</button>
+            <button type="submit" class="primary">Salvar cadastro e concluir matrícula</button>
           </form>
         </div>
       </section>
