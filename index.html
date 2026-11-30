@@ -95,7 +95,7 @@
 
         <!-- MENU SUSPENSO LATERAL NA OPÇÃO ALUNO (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
         <div class="sidebar-dropdown" id="sidebar-aluno-dropdown" data-roles="gestor,secretario_escolar">
-          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-aluno-toggle" aria-expanded="false">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-aluno-toggle" aria-expanded="false" aria-controls="sidebar-aluno-submenu">
             <span class="nav-item-left">
               <span>🎓</span><span>Aluno</span>
             </span>
@@ -114,12 +114,47 @@
             <button type="button" class="sidebar-subitem" data-page="transferencia-externa">
               <span>📤 Transferência Externa</span>
             </button>
+            <button type="button" class="sidebar-subitem" data-page="boletim-individual">
+              <span>📄 Emitir Boletim Individual</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="boletim-turma">
+              <span>📑 Emitir Boletim por turma</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="historico-escolar">
+              <span>📜 Emitir Histórico Escolar</span>
+            </button>
           </div>
         </div>
 
-        <button type="button" class="nav-item" data-page="turmas" data-roles="gestor,secretario_escolar">
-          <span>🧩</span><span>Turmas</span>
-        </button>
+        <!-- MENU SUSPENSO LATERAL NA OPÇÃO TURMA (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
+        <div class="sidebar-dropdown" id="sidebar-turma-dropdown" data-roles="gestor,secretario_escolar">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-turma-toggle" aria-expanded="false" aria-controls="sidebar-turma-submenu">
+            <span class="nav-item-left">
+              <span>🧩</span><span>Turma</span>
+            </span>
+            <span class="sidebar-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="sidebar-submenu hidden" id="sidebar-turma-submenu">
+            <button type="button" class="sidebar-subitem" data-page="turmas">
+              <span>🏫 Gerenciar Turmas</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="atualizar-ficha-servidor">
+              <span>🪪 Atualizar Ficha do Servidor</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="informar-nota-turma">
+              <span>📝 Informar nota por turma</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="alocar-estudante-turma">
+              <span>📥 Alocar Estudante em Turma</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="remanejar-estudantes-turmas">
+              <span>🔀 Remanejar Estudantes Entre Turmas</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="numero-chamada-estudantes">
+              <span>🔢 Gerenciar Número de Chamada dos Estudantes</span>
+            </button>
+          </div>
+        </div>
 
         <button type="button" class="nav-item" data-page="matriculas" data-roles="gestor,secretario_escolar">
           <span>🪪</span><span>Matrículas</span>
@@ -608,6 +643,175 @@
         </div>
       </section>
 
+      <!-- PÁGINA: EMITIR BOLETIM INDIVIDUAL (MENU SUSPENSO ALUNO) -->
+      <section id="page-boletim-individual" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Emitir Boletim Individual</h3>
+              <p class="muted small">Selecione o estudante e o ano letivo para visualizar, imprimir ou exportar o boletim individual.</p>
+            </div>
+            <div class="inline-controls">
+              <button type="button" id="print-individual-bulletin-btn" class="secondary small">Imprimir boletim</button>
+            </div>
+          </div>
+
+          <form id="individual-bulletin-form" class="form-grid">
+            <label>Estudante *
+              <select name="student_id" id="individual-bulletin-student" required></select>
+            </label>
+            <label>Ano letivo *
+              <input type="number" name="school_year" id="individual-bulletin-year" required>
+            </label>
+            <label>Período / Bimestre
+              <select name="period" id="individual-bulletin-period">
+                <option value="Todos os períodos">Todos os períodos</option>
+                <option value="1º Bimestre">1º Bimestre</option>
+                <option value="2º Bimestre">2º Bimestre</option>
+                <option value="3º Bimestre">3º Bimestre</option>
+                <option value="4º Bimestre">4º Bimestre</option>
+              </select>
+            </label>
+            <div class="inline-controls">
+              <button type="submit" class="primary">Gerar boletim individual</button>
+            </div>
+          </form>
+
+          <div id="individual-bulletin-preview" class="panel-sub hidden" style="margin-top: 16px;">
+            <div class="panel-head">
+              <div>
+                <h4 id="individual-bulletin-student-title">Boletim Escolar</h4>
+                <p id="individual-bulletin-meta" class="muted small"></p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Componente Curricular</th>
+                    <th>1º Bim.</th>
+                    <th>2º Bim.</th>
+                    <th>3º Bim.</th>
+                    <th>4º Bim.</th>
+                    <th>Média / Resultado</th>
+                    <th>Faltas</th>
+                  </tr>
+                </thead>
+                <tbody id="individual-bulletin-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PÁGINA: EMITIR BOLETIM POR TURMA (MENU SUSPENSO ALUNO) -->
+      <section id="page-boletim-turma" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Emitir Boletim por Turma</h3>
+              <p class="muted small">Gere os boletins consolidados ou individuais de todos os estudantes enturmados na turma selecionada.</p>
+            </div>
+            <div class="inline-controls">
+              <button type="button" id="print-class-bulletin-btn" class="secondary small">Imprimir boletins da turma</button>
+            </div>
+          </div>
+
+          <form id="class-bulletin-form" class="form-grid">
+            <label>Turma *
+              <select name="class_id" id="class-bulletin-select" required></select>
+            </label>
+            <label>Ano letivo *
+              <input type="number" name="school_year" id="class-bulletin-year" required>
+            </label>
+            <label>Formato de visualização
+              <select name="view_mode" id="class-bulletin-mode">
+                <option value="consolidated">Consolidado por estudante</option>
+                <option value="detailed">Detalhado por componente</option>
+              </select>
+            </label>
+            <div class="inline-controls">
+              <button type="submit" class="primary">Carregar boletins da turma</button>
+            </div>
+          </form>
+
+          <div id="class-bulletin-preview" class="panel-sub hidden" style="margin-top: 16px;">
+            <div class="panel-head">
+              <div>
+                <h4 id="class-bulletin-title">Boletins da Turma</h4>
+                <p id="class-bulletin-meta" class="muted small"></p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nº</th>
+                    <th>Estudante</th>
+                    <th>Situação</th>
+                    <th>Média Geral</th>
+                    <th>Frequência (%)</th>
+                    <th>Parecer / Observação</th>
+                  </tr>
+                </thead>
+                <tbody id="class-bulletin-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PÁGINA: EMITIR HISTÓRICO ESCOLAR (MENU SUSPENSO ALUNO) -->
+      <section id="page-historico-escolar" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Emitir Histórico Escolar</h3>
+              <p class="muted small">Consulte e emita o histórico escolar do estudante com anos cursados, cargas horárias e resultados.</p>
+            </div>
+            <div class="inline-controls">
+              <button type="button" id="print-school-record-btn" class="secondary small">Imprimir histórico</button>
+            </div>
+          </div>
+
+          <form id="school-record-form" class="form-grid">
+            <label>Estudante *
+              <select name="student_id" id="school-record-student" required></select>
+            </label>
+            <label>Finalidade / Observação
+              <input type="text" name="purpose" id="school-record-purpose" placeholder="Ex.: Transferência escolar, comprovação de escolaridade">
+            </label>
+            <div class="inline-controls">
+              <button type="submit" class="primary">Emitir histórico escolar</button>
+            </div>
+          </form>
+
+          <div id="school-record-preview" class="panel-sub hidden" style="margin-top: 16px;">
+            <div class="panel-head">
+              <div>
+                <h4 id="school-record-student-title">Histórico Escolar</h4>
+                <p id="school-record-meta" class="muted small"></p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ano Letivo</th>
+                    <th>Etapa / Série</th>
+                    <th>Unidade Escolar</th>
+                    <th>CH Total</th>
+                    <th>Frequência (%)</th>
+                    <th>Situação Final</th>
+                  </tr>
+                </thead>
+                <tbody id="school-record-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- PÁGINA: TURMAS -->
       <section id="page-turmas" class="page hidden">
         <div class="panel">
@@ -694,6 +898,272 @@
                 </tr>
               </thead>
               <tbody id="classes-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PÁGINA: ATUALIZAR FICHA DO SERVIDOR (MENU SUSPENSO TURMA) -->
+      <section id="page-atualizar-ficha-servidor" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Atualizar Ficha do Servidor</h3>
+              <p class="muted small">Pesquise os profissionais cadastrados por nome ou CPF para consultar e atualizar seus dados funcionais.</p>
+            </div>
+            <div class="inline-controls">
+              <input
+                type="text"
+                id="staff-search-input"
+                placeholder="Buscar servidor por nome ou CPF..."
+                style="min-width: 280px;"
+              >
+              <button type="button" id="staff-search-clear" class="secondary small">Limpar busca</button>
+            </div>
+          </div>
+
+          <div id="edit-staff-box" class="panel-sub hidden">
+            <h4>Editar ficha do servidor</h4>
+            <form id="edit-staff-form" class="form-grid">
+              <input type="hidden" name="id" id="edit-staff-id">
+              <label>Nome completo *<input type="text" name="full_name" id="edit-staff-name" required></label>
+              <label>CPF *<input type="text" name="cpf" id="edit-staff-cpf" maxlength="14" required></label>
+              <label>E-mail institucional<input type="email" name="email" id="edit-staff-email"></label>
+              <label>Telefone<input type="text" name="phone" id="edit-staff-phone" placeholder="(00) 90000-0000"></label>
+              <label>Cargo / Função *
+                <select name="role" id="edit-staff-role" required>
+                  <option value="professor">Professor</option>
+                  <option value="secretario_escolar">Secretário escolar</option>
+                  <option value="gestor">Gestor escolar</option>
+                  <option value="monitor_complementar">Monitor de atividade complementar</option>
+                </select>
+              </label>
+              <label>Matrícula funcional / Carga horária<input type="text" name="registration_info" id="edit-staff-registration" placeholder="Ex.: Mat. 12345 · 40h"></label>
+              <label>Situação funcional
+                <select name="status" id="edit-staff-status">
+                  <option value="ativo">Ativo</option>
+                  <option value="afastado">Afastado</option>
+                  <option value="licenca">Em licença</option>
+                </select>
+              </label>
+              <label style="grid-column: 1 / -1;">Observações funcionais<input type="text" name="notes" id="edit-staff-notes"></label>
+              <div class="inline-controls">
+                <button type="submit" class="primary small">Salvar ficha do servidor</button>
+                <button type="button" id="cancel-edit-staff" class="secondary small">Cancelar</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome completo</th>
+                  <th>CPF</th>
+                  <th>Cargo / Perfil</th>
+                  <th>Contato</th>
+                  <th>Situação</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="staff-records-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PÁGINA: INFORMAR NOTA POR TURMA (MENU SUSPENSO TURMA) -->
+      <section id="page-informar-nota-turma" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Informar Nota por Turma</h3>
+              <p class="muted small">Lançamento contingencial de notas pela Secretaria Escolar ou Gestão Escolar quando o professor não realizar no prazo.</p>
+            </div>
+          </div>
+
+          <form id="class-grades-filter-form" class="form-grid">
+            <label>Turma *
+              <select name="class_id" id="grades-class-select" required></select>
+            </label>
+            <label>Componente curricular *
+              <input type="text" name="subject" id="grades-subject-input" required placeholder="Ex.: Matemática, Língua Portuguesa">
+            </label>
+            <label>Período / Bimestre *
+              <select name="period" id="grades-period-select" required>
+                <option value="1º Bimestre">1º Bimestre</option>
+                <option value="2º Bimestre">2º Bimestre</option>
+                <option value="3º Bimestre">3º Bimestre</option>
+                <option value="4º Bimestre">4º Bimestre</option>
+              </select>
+            </label>
+            <label>Ano letivo *
+              <input type="number" name="school_year" id="grades-year-input" required>
+            </label>
+            <div class="inline-controls">
+              <button type="submit" class="secondary">Carregar estudantes da turma</button>
+            </div>
+          </form>
+
+          <form id="class-grades-save-form" class="hidden" style="margin-top: 16px;">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nº</th>
+                    <th>Estudante</th>
+                    <th>Nota (0 a 10)</th>
+                    <th>Faltas no período</th>
+                    <th>Observação / Justificativa</th>
+                  </tr>
+                </thead>
+                <tbody id="class-grades-body"></tbody>
+              </table>
+            </div>
+            <div style="margin-top: 14px;">
+              <button type="submit" class="primary">Salvar notas da turma</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- PÁGINA: ALOCAR ESTUDANTE EM TURMA (MENU SUSPENSO TURMA) -->
+      <section id="page-alocar-estudante-turma" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Alocar Estudante em Turma</h3>
+              <p class="muted small">Vincule estudantes disponíveis ou sem turma ativa à turma desejada da unidade escolar.</p>
+            </div>
+          </div>
+
+          <form id="allocate-student-form" class="form-grid">
+            <label>Estudante *
+              <select name="student_id" id="allocate-student-select" required></select>
+            </label>
+            <label>Turma de destino *
+              <select name="class_id" id="allocate-class-select" required></select>
+            </label>
+            <label>Ano letivo *
+              <input type="number" name="school_year" id="allocate-year-input" required>
+            </label>
+            <label>Transporte escolar?
+              <select name="uses_school_transport" id="allocate-transport-select">
+                <option value="false">Não</option>
+                <option value="true">Sim</option>
+              </select>
+            </label>
+            <button type="submit" class="primary">Alocar estudante na turma</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Estudantes aguardando ou com alocação na unidade</h3>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Estudante</th>
+                  <th>CPF</th>
+                  <th>PcD</th>
+                  <th>Turma atual</th>
+                  <th>Situação</th>
+                </tr>
+              </thead>
+              <tbody id="allocate-students-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PÁGINA: REMANEJAR ESTUDANTES ENTRE TURMAS (MENU SUSPENSO TURMA) -->
+      <section id="page-remanejar-estudantes-turmas" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Remanejar Estudantes Entre Turmas</h3>
+              <p class="muted small">Mova estudantes já enturmados de uma turma de origem para outra turma da mesma unidade escolar.</p>
+            </div>
+          </div>
+
+          <form id="reallocate-student-form" class="form-grid">
+            <label>Turma de origem *
+              <select name="source_class_id" id="reallocate-source-class" required></select>
+            </label>
+            <label>Estudante enturmado *
+              <select name="student_id" id="reallocate-student-select" required></select>
+            </label>
+            <label>Turma de destino *
+              <select name="target_class_id" id="reallocate-target-class" required></select>
+            </label>
+            <label>Motivo do remanejamento
+              <input type="text" name="reason" id="reallocate-reason-input" placeholder="Ex.: Ajuste de turno, equilíbrio de turma ou atendimento AEE">
+            </label>
+            <button type="submit" class="primary">Confirmar remanejamento</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Histórico de remanejamentos internos</h3>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Estudante</th>
+                  <th>Turma de origem</th>
+                  <th>Turma de destino</th>
+                  <th>Motivo</th>
+                </tr>
+              </thead>
+              <tbody id="reallocate-history-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PÁGINA: GERENCIAR NÚMERO DE CHAMADA DOS ESTUDANTES (MENU SUSPENSO TURMA) -->
+      <section id="page-numero-chamada-estudantes" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Gerenciar Número de Chamada dos Estudantes</h3>
+              <p class="muted small">Organize a numeração de chamada (ex.: ordem alfabética) e imprima a lista nominal dos estudantes matriculados por turma.</p>
+            </div>
+            <div class="inline-controls">
+              <button type="button" id="sort-roll-alpha-btn" class="secondary small">Ordenar em ordem alfabética</button>
+              <button type="button" id="print-roll-list-btn" class="secondary small">Imprimir lista nominal</button>
+            </div>
+          </div>
+
+          <div class="inline-controls" style="margin-bottom: 14px;">
+            <label style="display: flex; align-items: center; gap: 8px;">
+              <span>Selecione a turma:</span>
+              <select id="roll-call-class-select" style="min-width: 240px;"></select>
+            </label>
+            <button type="button" id="save-roll-call-btn" class="primary small">Salvar numeração de chamada</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nº de Chamada</th>
+                  <th>Nome do Estudante</th>
+                  <th>Data de Nascimento</th>
+                  <th>PcD</th>
+                  <th>Situação da Matrícula</th>
+                </tr>
+              </thead>
+              <tbody id="roll-call-body"></tbody>
             </table>
           </div>
         </div>
