@@ -5776,82 +5776,71 @@ $("history-print-btn")?.addEventListener("click", () => {
   printHtmlDocument(`Histórico Escolar - ${student.full_name}`, buildStudentHistoryHtml(student));
 });
 
+// --- INTEGRAÇÃO COM NAVEGAÇÃO E INICIALIZAÇÃO DO DROPDOWN DE TURMA ---
+const _origShowApp = showApp;
+showApp = function(profile, user) {
+  _origShowApp(profile, user);
+  hydrateExtendedCaches();
+  setSidebarClassDropdownOpen(false);
+};
+
+const _origGo = go;
+go = function(page) {
+  if (CLASS_MENU_PAGES.has(page) && !canManageClassDropdown()) {
+    notice("As opções do menu Turma estão disponíveis apenas para Gestor escolar e Secretário escolar vinculados a uma unidade.", true);
+    page = isSecretaria() ? "turmas" : "inicio";
+  }
+
+  _origGo(page);
+
+  const isClassSubPage = CLASS_MENU_PAGES.has(page);
+  $("sidebar-turma-toggle")?.classList.toggle("active", isClassSubPage);
+  if (isClassSubPage) {
+    setSidebarClassDropdownOpen(true);
+  }
+  document.querySelectorAll(".sidebar-subitem[data-page]").forEach(sub => {
+    sub.classList.toggle("active", sub.dataset.page === page);
+  });
+
+  $("page-title").textContent = ({
+    "atualizar-ficha-servidor": "Turma · Atualizar Ficha do Servidor",
+    "informar-nota-turma": "Turma · Informar Nota por Turma",
+    "alocar-estudante-turma": "Turma · Alocar Estudante em Turma",
+    "remanejar-estudantes-turmas": "Turma · Remanejar Estudantes entre Turmas",
+    "gerenciar-numero-chamada": "Turma · Gerenciar Número de Chamada"
+  })[page] || $("page-title").textContent;
+
+  if (page === "atualizar-ficha-servidor" && canManageClassDropdown()) {
+    renderStaffSearchResults();
+  }
+  if (page === "informar-nota-turma" && canManageClassDropdown()) {
+    fillSelect("class-grades-class", getScopedClasses(), c => formatClassLabel(c), "Selecione a turma");
+    renderClassGradesSheet();
+  }
+  if (page === "alocar-estudante-turma" && canManageClassDropdown()) {
+    renderAllocateStudentTab();
+  }
+  if (page === "remanejar-estudantes-turmas" && canManageClassDropdown()) {
+    renderReallocateTab();
+  }
+  if (page === "gerenciar-numero-chamada" && canManageClassDropdown()) {
+    fillSelect("call-number-class", getScopedClasses(), c => formatClassLabel(c), "Selecione a turma");
+    renderCallNumberSheet();
+  }
+  if (page === "emitir-boletim-individual" && canManageStudentDropdown()) {
+    renderBulletinIndividualTab();
+  }
+  if (page === "emitir-boletim-turma" && canManageStudentDropdown()) {
+    renderBulletinClassTab();
+  }
+  if (page === "emitir-historico-escolar" && canManageStudentDropdown()) {
+    renderSchoolHistoryTab();
+  }
+};
+
 $("sidebar-turma-toggle")?.addEventListener("click", e => {
   e.stopPropagation();
   if (!canManageClassDropdown()) return;
   const isOpen = $("sidebar-turma-dropdown")?.classList.contains("open");
   setSidebarClassDropdownOpen(!isOpen);
 });
-
-const _origGo = go;
-go = function extendedGo(page) {
-  if ((CLASS_MENU_PAGES.has(page) || EXTENDED_STUDENT_PAGES.has(page)) && !canManageClassDropdown()) {
-    notice("Essa opção está disponível apenas para Gestor escolar e Secretário escolar vinculados a uma unidade escolar.", true);
-    page = "inicio";
-  }
-
-  _origGo(page);
-
-  document.querySelectorAll(".sidebar-subitem[data-page]").forEach(sub => {
-    sub.classList.toggle("active", sub.dataset.page === page);
-  });
-
-  const isClassSubPage = CLASS_MENU_PAGES.has(page) || page === "turmas";
-  $("sidebar-turma-toggle")?.classList.toggle("active", isClassSubPage);
-  if (CLASS_MENU_PAGES.has(page)) {
-    setSidebarClassDropdownOpen(true);
-  }
-
-  const pageTitles = {
-    "emitir-boletim-individual": "Aluno · Emitir Boletim Individual",
-    "emitir-boletim-turma": "Aluno · Emitir Boletim por Turma",
-    "emitir-historico-escolar": "Aluno · Emitir Histórico Escolar",
-    "atualizar-ficha-servidor": "Turma · Atualizar Ficha do Servidor",
-    "informar-nota-turma": "Turma · Informar Nota por Turma",
-    "alocar-estudante-turma": "Turma · Alocar Estudante em Turma",
-    "remanejar-estudantes-turmas": "Turma · Remanejar Estudantes Entre Turmas",
-    "gerenciar-numero-chamada": "Turma · Gerenciar Número de Chamada dos Estudantes"
-  };
-  if (pageTitles[page] && $("page-title")) {
-    $("page-title").textContent = pageTitles[page];
-  }
-
-  if (page === "atualizar-ficha-servidor") renderStaffSearchResults();
-  if (page === "informar-nota-turma") {
-    fillSelect("class-grades-class", getScopedClasses(), c => formatClassLabel(c), "Selecione a turma");
-    renderClassGradesSheet();
-  }
-  if (page === "alocar-estudante-turma") renderAllocateStudentTab();
-  if (page === "remanejar-estudantes-turmas") renderReallocateTab();
-  if (page === "gerenciar-numero-chamada") {
-    fillSelect("call-number-class", getScopedClasses(), c => formatClassLabel(c), "Selecione a turma");
-    renderCallNumberSheet();
-  }
-  if (page === "emitir-boletim-individual") renderBulletinIndividualTab();
-  if (page === "emitir-boletim-turma") renderBulletinClassTab();
-  if (page === "emitir-historico-escolar") renderSchoolHistoryTab();
-};
-
-const _origHydrate = hydrateUserScopedCache;
-hydrateUserScopedCache = function extendedHydrateUserScopedCache() {
-  _origHydrate();
-  hydrateExtendedCaches();
-};
-
-const _origReset = resetAppStateOnSignOut;
-resetAppStateOnSignOut = function extendedResetAppStateOnSignOut() {
-  cachedGrades = [];
-  cachedCallNumbers = {};
-  cachedStaffUpdates = {};
-  selectedReallocateStudentIds.clear();
-  setSidebarClassDropdownOpen(false);
-  $("staff-edit-box")?.classList.add("hidden");
-  _origReset();
-};
-
-const today = getTodayIso();
-document.querySelectorAll('input[type="date"]').forEach(d => {
-  if (d.name !== "birth_date" && d.name !== "expires_at") d.value = today;
-});
-document.querySelectorAll('input[name="school_year"]').forEach(y => y.value = new Date().getFullYear());
-if ($("census-year-input")) $("census-year-input").value = new Date().getFullYear();
