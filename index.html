@@ -897,7 +897,7 @@
           <div class="panel-head">
             <div>
               <h3>Turmas cadastradas</h3>
-              <p class="muted small">Altere o professor regente diretamente na tabela.</p>
+              <p class="muted small">Clique em uma turma para abrir o painel completo ou altere o professor regente diretamente na tabela.</p>
             </div>
           </div>
           <div class="table-wrap">
@@ -921,184 +921,170 @@
             </table>
           </div>
         </div>
+      </section>
 
-        <!-- PAINEL DETALHADO DA TURMA AO SER ACIONADA (MODELO REFERÊNCIA) -->
-        <div id="class-detail-view" class="panel hidden" data-class-detail-panel="true">
+      <!-- PÁGINA: PAINEL DETALHADO DA TURMA (AO CLICAR NA TURMA) -->
+      <section id="page-painel-turma" class="page hidden">
+        <div class="panel" id="class-detail-header-panel">
           <div class="panel-head">
             <div>
-              <nav aria-label="Caminho da turma" id="class-detail-breadcrumb">
-                <a href="#turmas" id="class-detail-back-list">Listar Turmas</a>
-                <span>/</span>
-                <span id="class-detail-breadcrumb-current">Painel Turma</span>
-              </nav>
-              <h3 id="class-detail-heading">Painel da Turma</h3>
-              <p id="class-detail-subtitle" class="muted small"></p>
+              <p id="class-detail-status-line" class="muted small"></p>
+              <h3 id="class-detail-title">Painel da Turma</h3>
+              <p id="class-detail-breadcrumb" class="muted small"></p>
             </div>
             <div class="inline-controls">
-              <span id="class-detail-id-badge">ID. Turma: <strong id="class-detail-id">—</strong></span>
-              <button type="button" id="class-detail-close-btn" class="secondary small">Voltar para lista de turmas</button>
+              <button type="button" id="back-to-classes-btn" class="secondary small">← Voltar para Turmas</button>
             </div>
           </div>
 
-          <!-- BARRA RETRÁTIL: DISCIPLINAS & CARGA HORÁRIA -->
-          <div id="class-detail-curriculum-bar" class="panel-sub">
+          <div class="panel-sub" id="class-detail-curriculum-bar">
             <div class="panel-head">
-              <button type="button" id="class-detail-curriculum-toggle" aria-expanded="false" aria-controls="class-detail-curriculum-content">
-                <span>DISCIPLINAS &amp; CARGA HORÁRIA</span>
-                <span aria-hidden="true">▾</span>
-              </button>
-              <span id="class-detail-curriculum-alert" title="Alerta de disciplinas e carga horária">⚠</span>
+              <div>
+                <strong id="class-detail-curriculum-toggle-title">DISCIPLINAS &amp; CARGA HORÁRIA</strong>
+                <span id="class-detail-alert-badge" class="small">⚠</span>
+              </div>
+              <button type="button" id="toggle-class-curriculum-details" class="secondary small">Expandir / Ocultar</button>
             </div>
             <div id="class-detail-curriculum-content" class="hidden">
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Disciplina / Componente</th>
-                      <th>Professor / Docente</th>
+                      <th>Componente / Disciplina</th>
+                      <th>Professor / Responsável</th>
                       <th>Carga Horária</th>
-                      <th>Situação</th>
                     </tr>
                   </thead>
-                  <tbody id="class-detail-subjects-body"></tbody>
+                  <tbody id="class-detail-curriculum-body"></tbody>
                 </table>
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- GRADE PRINCIPAL: CONFIGURAÇÕES TURMA | ALERTAS E INFORMATIVOS + ALUNOS | CARACTERÍSTICAS + PORCENTAGEM POR SEXO -->
-          <div id="class-detail-layout" class="form-grid">
-            <!-- COLUNA ESQUERDA: CONFIGURAÇÕES TURMA E ACOMPANHAMENTO -->
-            <aside id="class-detail-sidebar">
-              <div class="panel-sub">
+        <div class="form-grid" style="grid-template-columns: 240px 1fr 270px; align-items: start; gap: 16px;">
+          <!-- COLUNA ESQUERDA: CONFIGURAÇÕES TURMA & ACOMPANHAMENTO -->
+          <aside>
+            <div class="panel">
+              <div class="panel-head">
                 <h4>CONFIGURAÇÕES TURMA</h4>
-                <ul id="class-detail-config-menu">
-                  <li><button type="button" id="class-cfg-inicio" data-class-action="inicio">Início</button></li>
-                  <li><button type="button" id="class-cfg-censo" data-class-action="censo">Censo</button></li>
-                  <li><button type="button" id="class-cfg-gerenciar-alunos" data-class-action="gerenciar-alunos">Gerenciar Alunos</button></li>
-                  <li><button type="button" id="class-cfg-gerenciar-professores" data-class-action="gerenciar-professores">Gerenciar Professores</button></li>
-                  <li><button type="button" id="class-cfg-gerenciar-monitores" data-class-action="gerenciar-monitores">Gerenciar Monitores</button></li>
-                  <li><button type="button" id="class-cfg-sorteio-eletronico" data-class-action="sorteio-eletronico">Sorteio Eletrônico</button></li>
-                </ul>
-                <div id="class-detail-id-card">
-                  <span>ID. Turma: <strong id="class-detail-sidebar-id">—</strong></span>
-                </div>
               </div>
+              <div id="class-detail-config-menu" class="form-grid" style="grid-template-columns: 1fr; gap: 6px;">
+                <button type="button" class="secondary small" data-class-section="inicio">Início</button>
+                <button type="button" class="secondary small" data-class-section="censo">Censo</button>
+                <button type="button" class="secondary small" data-class-section="gerenciar-alunos">Gerenciar Alunos</button>
+                <button type="button" class="secondary small" data-class-section="gerenciar-professores">Gerenciar Professores</button>
+                <button type="button" class="secondary small" data-class-section="gerenciar-monitores">Gerenciar Monitores</button>
+                <button type="button" class="secondary small" data-class-section="sorteio-eletronico">Sorteio Eletrônico</button>
+              </div>
+              <div id="class-detail-id-badge" class="panel-sub" style="margin-top: 10px; text-align: center;">
+                <strong>ID. Turma: <span id="class-detail-id-value">—</span></strong>
+              </div>
+            </div>
 
-              <div class="panel-sub">
+            <div class="panel" style="margin-top: 12px;">
+              <div class="panel-head">
                 <h4>ACOMPANHAMENTO</h4>
-                <ul id="class-detail-tracking-menu">
-                  <li><button type="button" id="class-track-diario" data-class-action="registro-diario-aulas">Registro Diário de Aulas</button></li>
-                  <li><button type="button" id="class-track-justificativas" data-class-action="justificativas-registradas">Justificativas Registradas</button></li>
-                </ul>
               </div>
-            </aside>
+              <div id="class-detail-acomp-menu" class="form-grid" style="grid-template-columns: 1fr; gap: 6px;">
+                <button type="button" class="secondary small" data-class-section="registro-diario">Registro Diário de Aulas</button>
+                <button type="button" class="secondary small" data-class-section="justificativas">Justificativas Registradas</button>
+              </div>
+            </div>
+          </aside>
 
-            <!-- COLUNA CENTRAL: ALERTAS E INFORMATIVOS + TABELA DE ALUNOS -->
-            <div id="class-detail-center">
-              <div class="panel-sub">
+          <!-- COLUNA CENTRAL: ALERTAS E INFORMATIVOS + ALUNOS -->
+          <div>
+            <div class="panel">
+              <div class="panel-head">
                 <h4>ALERTAS E INFORMATIVOS</h4>
-                <div id="class-detail-alert-box" role="alert">
-                  <span id="class-detail-alert-text">Mantenha os dados de sua turma atualizados</span>
+              </div>
+              <div id="class-detail-alerts-list" class="panel-sub"></div>
+            </div>
+
+            <div class="panel" style="margin-top: 12px;" id="class-detail-section-alunos">
+              <div class="panel-head">
+                <div>
+                  <h4>ALUNOS</h4>
                 </div>
               </div>
+              <div class="inline-controls" style="margin-bottom: 12px; justify-content: space-between;">
+                <label style="display: flex; align-items: center; gap: 6px;">
+                  <span>Mostrar</span>
+                  <select id="class-detail-page-size">
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50" selected>50</option>
+                    <option value="100">100</option>
+                  </select>
+                  <span>por página</span>
+                </label>
 
-              <div class="panel-sub">
-                <div class="panel-head">
-                  <h4>ALUNOS</h4>
-                  <span id="class-detail-students-count-badge">0</span>
+                <label style="display: flex; align-items: center; gap: 6px;">
+                  <span>Localizar:</span>
+                  <input type="text" id="class-detail-student-search" placeholder="Search...">
+                </label>
+              </div>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th data-sort-col="index">#</th>
+                      <th data-sort-col="dados">Dados</th>
+                      <th data-sort-col="aluno">Aluno</th>
+                    </tr>
+                  </thead>
+                  <tbody id="class-detail-students-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel hidden" style="margin-top: 12px;" id="class-detail-section-extra">
+              <div class="panel-head">
+                <h4 id="class-detail-extra-title">Seção da Turma</h4>
+                <button type="button" id="class-detail-back-to-students" class="secondary small">Ver Alunos da Turma</button>
+              </div>
+              <div id="class-detail-extra-content"></div>
+            </div>
+          </div>
+
+          <!-- COLUNA DIREITA: CARACTERÍSTICAS + PORCENTAGEM POR SEXO -->
+          <aside>
+            <div class="panel">
+              <div class="panel-head">
+                <h4>CARACTERÍSTICAS</h4>
+              </div>
+              <div class="form-grid" style="grid-template-columns: 1fr; gap: 10px;">
+                <div class="stat">
+                  <strong id="class-kpi-total-alunos">0</strong>
+                  <span>Total de alunos únicos</span>
                 </div>
-
-                <div class="inline-controls">
-                  <label>
-                    Mostrar
-                    <select id="class-detail-page-size">
-                      <option value="10">10</option>
-                      <option value="25">25</option>
-                      <option value="50" selected>50</option>
-                      <option value="100">100</option>
-                    </select>
-                    por página
-                  </label>
-
-                  <label>
-                    Localizar:
-                    <input type="search" id="class-detail-search-input" placeholder="Search...">
-                  </label>
+                <div class="stat">
+                  <strong id="class-kpi-ativos">0</strong>
+                  <span>Matriculados / Ativos</span>
                 </div>
-
-                <div class="table-wrap">
-                  <table id="class-detail-students-table">
-                    <thead>
-                      <tr>
-                        <th data-sort="index">#</th>
-                        <th data-sort="dados">Dados</th>
-                        <th data-sort="aluno">Aluno</th>
-                      </tr>
-                    </thead>
-                    <tbody id="class-detail-students-body"></tbody>
-                  </table>
-                </div>
-
-                <div id="class-detail-pagination" class="inline-controls">
-                  <span id="class-detail-pagination-info" class="muted small">Mostrando 0 de 0 registros</span>
-                  <button type="button" id="class-detail-prev-page" class="secondary small">Anterior</button>
-                  <span id="class-detail-page-indicator" class="small">Página 1</span>
-                  <button type="button" id="class-detail-next-page" class="secondary small">Próxima</button>
+                <div class="stat">
+                  <strong id="class-kpi-professores">0</strong>
+                  <span>Professores vinculados</span>
                 </div>
               </div>
             </div>
 
-            <!-- COLUNA DIREITA: CARACTERÍSTICAS + PORCENTAGEM POR SEXO -->
-            <aside id="class-detail-right">
-              <div class="panel-sub">
-                <h4>CARACTERÍSTICAS</h4>
-
-                <div id="class-char-total-students">
-                  <strong id="class-stat-total-alunos">0</strong>
-                  <span>Total de alunos únicos</span>
-                </div>
-
-                <div id="class-char-active-students">
-                  <strong id="class-stat-matriculados-ativos">0</strong>
-                  <span>Matriculados / Ativos</span>
-                </div>
-
-                <div id="class-char-linked-teachers">
-                  <strong id="class-stat-professores-vinculados">0</strong>
-                  <span>Professores vinculados</span>
-                </div>
-              </div>
-
-              <div class="panel-sub">
+            <div class="panel" style="margin-top: 12px;">
+              <div class="panel-head">
                 <h4>PORCENTAGEM POR SEXO</h4>
-                <div id="class-sex-chart-container" data-chart-type="donut">
-                  <canvas id="class-sex-chart-canvas" width="220" height="220" aria-label="Gráfico de porcentagem por sexo"></canvas>
-                  <div id="class-sex-chart-center">
-                    <strong id="class-sex-dominant-label">Feminino</strong>
-                    <span id="class-sex-dominant-percent">0%</span>
-                  </div>
-                </div>
-                <ul id="class-sex-legend">
-                  <li>
-                    <span>Feminino</span>
-                    <strong id="class-sex-female-percent">0%</strong>
-                    <span id="class-sex-female-count">(0)</span>
-                  </li>
-                  <li>
-                    <span>Masculino</span>
-                    <strong id="class-sex-male-percent">0%</strong>
-                    <span id="class-sex-male-count">(0)</span>
-                  </li>
-                  <li>
-                    <span>Não informado</span>
-                    <strong id="class-sex-other-percent">0%</strong>
-                    <span id="class-sex-other-count">(0)</span>
-                  </li>
-                </ul>
               </div>
-            </aside>
-          </div>
+              <div id="class-sex-chart-container" style="text-align: center;">
+                <canvas id="class-sex-chart-canvas" width="180" height="180"></canvas>
+                <div id="class-sex-chart-center-label">
+                  <strong id="class-sex-dominant-label">—</strong>
+                  <div id="class-sex-dominant-pct">—</div>
+                </div>
+                <div id="class-sex-breakdown" class="small muted" style="margin-top: 8px;"></div>
+              </div>
+            </div>
+          </aside>
         </div>
       </section>
 
