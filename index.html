@@ -313,7 +313,7 @@
             <label>E-mail do Administrador *<input type="email" name="admin_email" required placeholder="educacao@municipio.gov.br"></label>
             <label>Senha inicial *<input type="password" name="admin_password" required minlength="6" placeholder="Mínimo 6 caracteres"></label>
             <label>Responsável / Secretário(a)<input type="text" name="contact_name" placeholder="Nome completo"></label>
-            <label>Telefone<input type="text" name="contact_phone" placeholder="(00) 00000-0000"></label>
+            <label>Telefone<input type="text" name="contact_phone" placeholder="(00) 90000-0000"></label>
             <label>Limite de escolas<input type="number" name="max_schools" value="50" min="1"></label>
             <label>Validade da licença *<input type="date" name="expires_at" min="2020-01-01" max="2100-12-31" required></label>
             <label>Status
@@ -446,10 +446,10 @@
           <div class="panel-head">
             <div>
               <h3>Cadastro de Aluno</h3>
-              <p class="muted small">Preencha os dados pessoais, escolha a turma para matrícula/enturmação e conclua o cadastro.</p>
+              <p class="muted small">Preencha os dados pessoais, escolha a turma obrigatória para matrícula/enturmação e conclua o cadastro.</p>
             </div>
           </div>
-          <form id="student-form" class="form-grid">
+          <form id="student-form" class="form-grid" data-requires-class="true">
             <label>Nome completo *<input type="text" name="full_name" required placeholder="Nome completo do estudante"></label>
             <label>CPF<input type="text" name="cpf" maxlength="14" placeholder="000.000.000-00"></label>
             <label>Data de nascimento<input type="date" name="birth_date"></label>
@@ -471,14 +471,14 @@
             </label>
             <label>Nome do responsável<input type="text" name="guardian_name" placeholder="Mãe, pai ou responsável legal"></label>
             <label>Telefone do responsável<input type="text" name="guardian_phone" placeholder="(00) 90000-0000"></label>
-            <label>Unidade escolar<select name="school_id" id="student-school"></select></label>
-            <label>Turma para matrícula / enturmação (opcional)
-              <select name="class_id" id="student-class">
-                <option value="">Cadastrar sem enturmar agora</option>
+            <label>Unidade escolar *<select name="school_id" id="student-school" required></select></label>
+            <label>Turma para matrícula / enturmação *
+              <select name="class_id" id="student-class" required>
+                <option value="">Selecione uma turma...</option>
               </select>
             </label>
-            <label>Ano letivo da matrícula
-              <input type="number" name="school_year" id="student-school-year" min="2020" max="2035" value="2026">
+            <label>Ano letivo da matrícula *
+              <input type="number" name="school_year" id="student-school-year" min="2020" max="2035" value="2026" required>
             </label>
             <label>Utiliza transporte escolar?
               <select name="uses_school_transport" id="student-transport">
@@ -1805,5 +1805,67 @@
   </div>
 
   <script type="module" src="assets/app.js"></script>
+  <script>
+    // Garante que a turma seja obrigatória no Cadastro de Aluno e filtra as turmas carregadas
+    // por unidade escolar e ano letivo quando o front-end popular #student-class.
+    (function () {
+      const form = document.getElementById("student-form");
+      const schoolSelect = document.getElementById("student-school");
+      const classSelect = document.getElementById("student-class");
+      const yearInput = document.getElementById("student-school-year");
+      if (!form || !classSelect) return;
+
+      const placeholderOption = classSelect.querySelector('option[value=""]');
+      if (placeholderOption) {
+        placeholderOption.textContent = "Selecione uma turma...";
+      }
+
+      const syncClassOptions = () => {
+        const selectedSchool = schoolSelect ? String(schoolSelect.value || "").trim() : "";
+        const selectedYear = yearInput ? String(yearInput.value || "").trim() : "";
+
+        Array.from(classSelect.options).forEach((opt) => {
+          if (!opt.value) {
+            opt.hidden = false;
+            return;
+          }
+          const optSchool = String(opt.dataset.schoolId || opt.getAttribute("data-school-id") || "").trim();
+          const optYear = String(opt.dataset.schoolYear || opt.getAttribute("data-school-year") || "").trim();
+
+          const matchesSchool = !selectedSchool || !optSchool || optSchool === selectedSchool;
+          const matchesYear = !selectedYear || !optYear || optYear === selectedYear;
+          const visible = matchesSchool && matchesYear;
+
+          opt.hidden = !visible;
+          if (!visible && opt.selected) {
+            classSelect.value = "";
+          }
+        });
+      };
+
+      const observer = new MutationObserver(syncClassOptions);
+      observer.observe(classSelect, { childList: true, subtree: true });
+
+      schoolSelect?.addEventListener("change", syncClassOptions);
+      yearInput?.addEventListener("input", syncClassOptions);
+      yearInput?.addEventListener("change", syncClassOptions);
+
+      form.addEventListener("submit", (event) => {
+        if (!String(classSelect.value || "").trim()) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          classSelect.setCustomValidity("Selecione uma turma para concluir a matrícula.");
+          classSelect.reportValidity();
+          classSelect.focus();
+          return;
+        }
+        classSelect.setCustomValidity("");
+      }, true);
+
+      classSelect.addEventListener("change", () => {
+        classSelect.setCustomValidity("");
+      });
+    })();
+  </script>
 </body>
 </html>
