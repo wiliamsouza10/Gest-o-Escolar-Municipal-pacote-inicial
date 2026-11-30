@@ -832,7 +832,7 @@
         </div>
       </section>
 
-            <!-- PÁGINA: DETALHE DA TURMA (EXCLUSIVO SECRETÁRIO ESCOLAR E GESTOR ESCOLAR) -->
+      <!-- PÁGINA: DETALHE DA TURMA (EXCLUSIVO SECRETÁRIO ESCOLAR E GESTOR ESCOLAR) -->
       <section id="page-detalhe-turma" class="page hidden" data-roles="secretario_escolar,gestor">
         <div class="panel">
           <div class="panel-head">
@@ -1882,11 +1882,11 @@
           </div>
         </div>
       </section>
-
-      <footer>
-        Gestão Escolar Municipal · Todos os direitos reservados
-      </footer>
     </div>
+
+    <footer>
+      Gestão Escolar Municipal · Todos os direitos reservados
+    </footer>
   </div>
 
   <script type="module" src="assets/app.js"></script>
@@ -1976,6 +1976,9 @@
           sec.classList.add("hidden");
         });
 
+        const noticeEl = document.getElementById("notice");
+        noticeEl?.classList.add("hidden");
+
         const detailSec = document.getElementById("page-detalhe-turma");
         if (!detailSec) return false;
         detailSec.classList.remove("hidden");
@@ -1991,6 +1994,8 @@
         if (pageTitleEl) pageTitleEl.textContent = className;
         if (idBadgeEl) idBadgeEl.textContent = classId ? `ID. Turma: ${classId}` : "ID. Turma: —";
         if (crumbEl) crumbEl.textContent = classId ? `Listar Turmas / Painel Turma Cód.${classId}` : "Listar Turmas / Painel Turma";
+
+        window.scrollTo({ top: 0, behavior: "instant" });
 
         window.dispatchEvent(new CustomEvent("gestao:open-exclusive-class", {
           detail: { role, classMeta }
@@ -2023,9 +2028,9 @@
         detailSec?.classList.add("hidden");
         const turmasSec = document.getElementById("page-turmas");
         turmasSec?.classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "instant" });
       });
     })();
   </script>
-
 </body>
 </html>
