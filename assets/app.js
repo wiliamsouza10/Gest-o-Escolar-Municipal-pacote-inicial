@@ -2143,6 +2143,12 @@ $("class-school")?.addEventListener("change", () => {
   fillTeacherSelect();
 });
 
+$("student-school")?.addEventListener("change", () => {
+  const sId = $("student-school")?.value || "";
+  const classesForSchool = sId ? cachedClasses.filter(c => c.school_id === sId) : getScopedClasses();
+  populateStudentFormClasses(classesForSchool);
+});
+
 async function loadAll() {
   if (!currentProfile || !supabase || isSigningOut) return;
 
@@ -2301,6 +2307,7 @@ function fillSelects(scopedStudents = getScopedStudents(), scopedClasses = getSc
   fillSelect("census-school", availableSchools, x => formatSchoolOption(x), "Selecione a escola");
   fillSelect("enrollment-student", scopedStudents, x => `${x.full_name}${isPcdStudent(x) ? " (PcD)" : ""}`);
   fillSelect("enrollment-class", scopedClasses, x => formatClassLabel(x));
+  populateStudentFormClasses(scopedClasses);
   fillSelect("diary-class", scopedClasses, x => formatClassLabel(x));
   fillSelect("attendance-class", scopedClasses, x => formatClassLabel(x));
   fillTeacherSelect();
@@ -2308,6 +2315,7 @@ function fillSelects(scopedStudents = getScopedStudents(), scopedClasses = getSc
 
   if (effectiveId) {
     if ($("student-school")) $("student-school").value = effectiveId;
+    populateStudentFormClasses();
     if ($("class-school")) $("class-school").value = effectiveId;
     if ($("user-school")) $("user-school").value = effectiveId;
     if ($("monitor-school")) $("monitor-school").value = effectiveId;
@@ -4565,30 +4573,135 @@ async function insertForm(formId, table, transform = (x) => x, onSuccess = null,
   });
 }
 
-insertForm(
-  "student-form",
-  "students",
-  x => ({
-    ...x,
-    cpf: validateAndNormalizeCpf(x.cpf, "CPF do aluno").cpf,
-    race_color: String(x.race_color || "Não declarada").trim() || "Não declarada",
-    is_pcd: x.is_pcd === "true" || x.is_pcd === true,
-    school_id: isSecretaria() ? x.school_id : getEffectiveSchoolId(),
-    birth_date: x.birth_date || null,
-    guardian_name: x.guardian_name || null,
-    guardian_phone: x.guardian_phone || null,
-    notes: x.notes || null
-  }),
-  null,
-  raw => {
-    const check = validateAndNormalizeCpf(raw.cpf, "CPF do aluno");
-    if (!check.valid) return { ok: false, message: check.error };
-    if (check.cpf && cachedStudents.some(s => normalizeCpf(s.cpf) === check.cpf)) {
-      return { ok: false, message: "Já existe um aluno cadastrado com este CPF." };
+
+function populateStudentFormClasses(scopedClasses = getScopedClasses()) {
+  const select = $("student-class");
+  if (!select) return;
+  const oldVal = select.value;
+  const optionsHtml = scopedClasses
+    .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(formatClassLabel(c))}</option>`)
+    .join("");
+  if (scopedClasses.length) {
+    select.innerHTML = `<option value="">Selecione a turma *</option>` + optionsHtml;
+    select.required = true;
+    if (scopedClasses.some(c => c.id === oldVal)) {
+      select.value = oldVal;
+    } else if (!oldVal) {
+      select.value = scopedClasses[0].id;
     }
-    return { ok: true };
+  } else {
+    select.innerHTML = `<option value="">Nenhuma turma cadastrada na unidade</option>`;
+    select.required = true;
   }
-);
+}
+
+$("student-form")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!supabase) {
+    notice("Supabase não configurado.", true);
+    return;
+  }
+
+  const raw = formObject(e.target);
+  const check = validateAndNormalizeCpf(raw.cpf, "CPF do aluno");
+  if (!check.valid) {
+    notice(check.error, true);
+    return;
+  }
+  if (check.cpf && cachedStudents.some(s => normalizeCpf(s.cpf) === check.cpf)) {
+    notice("Já existe um aluno cadastrado com este CPF.", true);
+    return;
+  }
+
+  const targetSchoolId = isSecretaria() ? (raw.school_id || selectedSchoolId) : getEffectiveSchoolId();
+  const availableClasses = targetSchoolId
+    ? cachedClasses.filter(c => c.school_id === targetSchoolId)
+    : getScopedClasses();
+  const classId = String(raw.class_id || $("student-class")?.value || "").trim();
+  const targetClass = availableClasses.find(c => c.id === classId);
+
+  if (!classId || !targetClass) {
+    notice("A turma é obrigatória: cadastre ou selecione uma turma existente para enturmar o aluno no ato do cadastro.", true);
+    return;
+  }
+
+  const schoolYear = Number(raw.enrollment_school_year || raw.school_year || targetClass.school_year) || new Date().getFullYear();
+  const usesSchoolTransport = raw.uses_school_transport === "true" || raw.uses_school_transport === true;
+  const studentPayload = {
+    full_name: String(raw.full_name || "").trim(),
+    cpf: check.cpf,
+    birth_date: raw.birth_date || null,
+    race_color: String(raw.race_color || "Não declarada").trim() || "Não declarada",
+    is_pcd: raw.is_pcd === "true" || raw.is_pcd === true,
+    guardian_name: raw.guardian_name || null,
+    guardian_phone: raw.guardian_phone || null,
+    notes: raw.notes || null,
+    school_id: targetSchoolId || targetClass.school_id
+  };
+
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    const { data: createdStudent, error: studentError } = await supabase
+      .from("students")
+      .insert(studentPayload)
+      .select()
+      .single();
+    if (studentError) throw studentError;
+
+    const { error: enrollmentError } = await supabase
+      .from("enrollments")
+      .insert({
+        student_id: createdStudent.id,
+        class_id: targetClass.id,
+        school_year: schoolYear,
+        uses_school_transport: usesSchoolTransport,
+        status: "ativa"
+      });
+
+    if (enrollmentError) {
+      await supabase.from("students").delete().eq("id", createdStudent.id).catch(() => {});
+      throw enrollmentError;
+    }
+
+    e.target.reset();
+    if (e.target.elements["race_color"]) e.target.elements["race_color"].value = "Não declarada";
+    if (e.target.elements["is_pcd"]) e.target.elements["is_pcd"].value = "false";
+    if (e.target.elements["uses_school_transport"]) e.target.elements["uses_school_transport"].value = "false";
+    document.querySelectorAll('input[name="school_year"]').forEach(x => x.value = new Date().getFullYear());
+    if ($('input[name="census_year"]')) $('input[name="census_year"]').value = new Date().getFullYear();
+    const effectiveId = getEffectiveSchoolId();
+    if (effectiveId) {
+      if ($("student-school")) $("student-school").value = effectiveId;
+      if ($("class-school")) $("class-school").value = effectiveId;
+      if ($("monitor-school")) $("monitor-school").value = effectiveId;
+      if ($("census-school")) $("census-school").value = effectiveId;
+    }
+
+    notice(`Aluno "${createdStudent.full_name}" cadastrado e enturmado na turma "${targetClass.name}" com sucesso.`);
+    await loadAll();
+    populateStudentFormClasses();
+  } catch (err) {
+    const detail = formatSupabaseError(err);
+    console.error("Erro ao cadastrar e enturmar aluno:", detail, err);
+    if (isAuth401Error(err)) {
+      notice("Erro de autenticação (HTTP 401) ao salvar. Verifique a chave pública do Supabase em assets/app.js.", true);
+      return;
+    }
+    if (err?.code === "23505") {
+      notice("Já existe um aluno cadastrado com este CPF.", true);
+      return;
+    }
+    if (err?.code === "22023") {
+      notice(err.message || "CPF inválido: informe 11 dígitos numéricos.", true);
+      return;
+    }
+    notice(`Não foi possível concluir o cadastro e a enturmação (${detail}).`, true);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+});
 
 $("class-form")?.addEventListener("submit", async e => {
   e.preventDefault();
