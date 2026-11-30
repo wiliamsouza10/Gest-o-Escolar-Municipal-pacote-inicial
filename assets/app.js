@@ -82,6 +82,8 @@ const SCHOOL_DRAFT_CENSUS_KEY = "ge_rascunho_censo_escola_v1";
 const CITY_LICENSES_STORAGE_KEY = "ge_licencas_cidades_v1";
 const STUDENT_TRANSFERS_STORAGE_KEY = "ge_transferencias_alunos_v1";
 const JUSTIFICATIONS_STORAGE_KEY = "ge_justificativas_turma_v1";
+const GRADES_STORAGE_KEY = "ge_boletim_notas_v1";
+const CALL_NUMBERS_STORAGE_KEY = "ge_numeros_chamada_turma_v1";
 
 const STUDENT_MENU_PAGES = new Set([
   "cadastro-aluno",
@@ -351,6 +353,25 @@ const defaultCurriculum = [
 let cachedCurriculum = [...defaultCurriculum];
 let cachedMonitors = [];
 let cachedCensus = [];
+let cachedGrades = [];
+let cachedCallNumbers = {};
+
+function loadLocalJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveLocalJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    console.warn("Não foi possível salvar localmente:", formatSupabaseError(e));
+  }
+}
 
 function hydrateUserScopedCache() {
   draftSchoolCensusModules = loadLocalJson(getScopedStorageKey(SCHOOL_DRAFT_CENSUS_KEY), {});
@@ -361,6 +382,8 @@ function hydrateUserScopedCache() {
   cachedCityLicenses = loadLocalJson(CITY_LICENSES_STORAGE_KEY, []);
   cachedStudentTransfers = loadLocalJson(getScopedStorageKey(STUDENT_TRANSFERS_STORAGE_KEY), []);
   activeFocusedClassJustifications = loadLocalJson(getScopedStorageKey(JUSTIFICATIONS_STORAGE_KEY), []);
+  cachedGrades = loadLocalJson(getScopedStorageKey(GRADES_STORAGE_KEY), []);
+  cachedCallNumbers = loadLocalJson(getScopedStorageKey(CALL_NUMBERS_STORAGE_KEY), {});
 }
 
 const $ = (id) => document.getElementById(id);
@@ -464,23 +487,6 @@ function formatCpf(value) {
   return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
 }
 
-function loadLocalJson(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function saveLocalJson(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (e) {
-    console.warn("Não foi possível salvar localmente:", formatSupabaseError(e));
-  }
-}
-
 function isSecretaria() {
   return currentProfile?.role === "secretaria";
 }
@@ -499,6 +505,10 @@ function hasBoundSchoolUnit() {
 
 function canManageStudentDropdown() {
   return isSchoolUnitProfile();
+}
+
+function canManageClassDropdown() {
+  return ["professor", "gestor", "secretario_escolar"].includes(currentProfile?.role) && hasBoundSchoolUnit();
 }
 
 function canAccessCensus() {
@@ -614,7 +624,7 @@ function ensureFocusedClassViewDom() {
   let host = $("isolated-class-view");
   if (host) return host;
 
-  const mainEl = document.querySelector("main") || document.body;
+  const mainEl = document.querySelector(".main") || document.querySelector("main") || document.body;
   host = document.createElement("section");
   host.id = "isolated-class-view";
   host.className = "page hidden";
@@ -1504,7 +1514,9 @@ function go(page) {
     page = "inicio";
   }
 
-  document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
+  document.querySelectorAll(".page").forEach(p => {
+    if (p.id !== "isolated-class-view") p.classList.add("hidden");
+  });
   $("page-" + page)?.classList.remove("hidden");
 
   document.querySelectorAll(".nav-item[data-page]").forEach(n => {
@@ -5246,36 +5258,6 @@ if (userForm) {
   });
 }
 
-function resetClassFormDefaults(form, schoolId) {
-  form.reset();
-  document.querySelectorAll('input[name="school_year"]').forEach(x => x.value = new Date().getFullYear());
-  if ($('input[name="census_year"]')) $('input[name="census_year"]').value = new Date().getFullYear();
-  if (form.elements["max_students"]) form.elements["max_students"].value = "30";
-  if (form.elements["inep_code"]) {
-    form.elements["inep_code"].value = "";
-    form.elements["inep_code"].readOnly = true;
-    form.elements["inep_code"].disabled = true;
-  }
-  if (form.elements["modality"]) form.elements["modality"].value = "Regular";
-  if (form.elements["mediation_type"]) form.elements["mediation_type"].value = "Presencial";
-  if (form.elements["schooling"]) form.elements["schooling"].value = "Sim";
-  if (form.elements["complementary_activity"]) form.elements["complementary_activity"].value = "Não";
-  if (form.elements["curriculum_type"]) form.elements["curriculum_type"].value = "Comum";
-  if (form.elements["late_tolerance"]) form.elements["late_tolerance"].value = "Padrão do sistema";
-  if (form.elements["aee_service"]) form.elements["aee_service"].value = "Não";
-  if (form.elements["differentiated_location"]) {
-    form.elements["differentiated_location"].value = "A turma não está em local de funcionamento diferenciado";
-  }
-  if (form.elements["portuguese_second_language"]) {
-    form.elements["portuguese_second_language"].value = "Não oferece disciplina";
-  }
-  if (form.elements["supervised_internship"]) {
-    form.elements["supervised_internship"].value = "Não oferece disciplina";
-  }
-  if (form.elements["bilingual_deaf_class"]) form.elements["bilingual_deaf_class"].value = "Não";
-  if (schoolId && $("class-school")) $("class-school").value = schoolId;
-}
-
 async function insertForm(formId, table, transform = (x) => x, onSuccess = null, beforeInsert = null) {
   const form = $(formId);
   if (!form) return;
@@ -5332,7 +5314,6 @@ async function insertForm(formId, table, transform = (x) => x, onSuccess = null,
     }
   });
 }
-
 
 function populateStudentFormClasses(scopedClasses = getScopedClasses()) {
   const select = $("student-class");
@@ -5428,9 +5409,8 @@ $("student-form")?.addEventListener("submit", async e => {
     if (e.target.elements["is_pcd"]) e.target.elements["is_pcd"].value = "false";
     if (e.target.elements["uses_school_transport"]) e.target.elements["uses_school_transport"].value = "false";
     document.querySelectorAll('input[name="school_year"]').forEach(x => x.value = new Date().getFullYear());
-    const effectiveId = getEffectiveSchoolId();
-    if (effectiveId && $("student-school")) $("student-school").value = effectiveId;
-    populateStudentFormClasses();
+    if (targetSchoolId && $("student-school")) $("student-school").value = targetSchoolId;
+    populateStudentFormClasses(availableClasses);
 
     notice(`Aluno "${createdStudent.full_name}" cadastrado e enturmado em "${targetClass.name}" com sucesso.`);
     await loadAll();
@@ -5449,114 +5429,301 @@ $("student-form")?.addEventListener("submit", async e => {
       notice(err.message || "CPF inválido: informe 11 dígitos numéricos.", true);
       return;
     }
-    notice(`Não foi possível cadastrar e enturmar o aluno (${detail}).`, true);
+    notice(`Não foi possível cadastrar o aluno (${detail}).`, true);
   }
 });
 
-insertForm(
-  "class-form",
-  "classes",
-  x => {
-    const schoolId = isSecretaria() ? (x.school_id || selectedSchoolId) : getEffectiveSchoolId();
-    const isAee = x.aee_service === "Sim";
-    const modalityVal = x.modality || (isAee ? "Educação Especial" : "Regular");
-    return {
-      class_code: generateFourDigitClassCode(),
-      name: x.name?.trim(),
-      class_complement: x.class_complement?.trim() || null,
-      grade_level: x.grade_level?.trim(),
-      shift: x.shift,
-      start_time: x.start_time || null,
-      end_time: x.end_time || null,
-      school_year: Number(x.school_year) || new Date().getFullYear(),
-      max_students: Number(x.max_students) || 30,
-      modality: modalityVal,
-      mediation_type: x.mediation_type || "Presencial",
-      schooling: x.schooling || "Sim",
-      complementary_activity: x.complementary_activity || "Não",
-      curriculum_type: x.curriculum_type || "Comum",
-      late_tolerance: x.late_tolerance || "Padrão do sistema",
-      aee_service: isAee ? "Sim" : "Não",
-      differentiated_location: x.differentiated_location || "A turma não está em local de funcionamento diferenciado",
-      portuguese_second_language: x.portuguese_second_language || "Não oferece disciplina",
-      supervised_internship: x.supervised_internship || "Não oferece disciplina",
-      bilingual_deaf_class: x.bilingual_deaf_class || "Não",
-      school_id: schoolId,
-      teacher_id: x.teacher_id || null
-    };
-  },
-  null,
-  raw => {
-    if (!canManageClassesAndEnrollments()) {
-      return { ok: false, message: "Apenas Gestor escolar e Secretário escolar vinculados a uma unidade escolar podem cadastrar turmas." };
-    }
-    const schoolId = isSecretaria() ? (raw.school_id || selectedSchoolId) : getEffectiveSchoolId();
-    if (!schoolId) return { ok: false, message: "Selecione a escola da turma." };
-    if (raw.teacher_id) {
-      const validTeacherIds = new Set(getScopedTeachers(schoolId).map(t => t.id));
-      if (!validTeacherIds.has(raw.teacher_id)) {
-        return { ok: false, message: "O professor selecionado deve pertencer à mesma unidade escolar da turma." };
-      }
-    }
-    return { ok: true };
-  }
-);
-
-insertForm(
-  "enrollment-form",
-  "enrollments",
-  x => ({
-    student_id: x.student_id,
-    class_id: x.class_id,
+insertForm("class-form", "classes", x => {
+  const isAee = x.aee_service === "Sim" || x.modality === "Educação Especial";
+  return {
+    class_code: generateFourDigitClassCode(),
+    name: x.name?.trim(),
+    class_complement: x.class_complement?.trim() || null,
+    grade_level: x.grade_level?.trim(),
+    modality: isAee ? "Educação Especial" : (x.modality || "Regular"),
+    mediation_type: x.mediation_type || "Presencial",
+    aee_service: isAee ? "Sim" : (x.aee_service || "Não"),
+    shift: x.shift,
+    start_time: x.start_time || null,
+    end_time: x.end_time || null,
     school_year: Number(x.school_year) || new Date().getFullYear(),
-    uses_school_transport: x.uses_school_transport === "true" || x.uses_school_transport === true,
-    status: x.status
-  }),
-  null,
-  raw => {
-    if (!canManageClassesAndEnrollments()) {
-      return { ok: false, message: "Apenas Gestor escolar e Secretário escolar vinculados a uma unidade escolar podem realizar matrículas." };
-    }
-    const validStudentIds = new Set(getScopedStudents().map(s => s.id));
-    const validClassIds = new Set(getScopedClasses().map(c => c.id));
-    if (!validStudentIds.has(raw.student_id)) {
-      return { ok: false, message: "Selecione um aluno da unidade escolar ativa." };
-    }
-    if (!validClassIds.has(raw.class_id)) {
-      return { ok: false, message: "Selecione uma turma da unidade escolar ativa." };
-    }
-    return { ok: true };
+    school_id: isSecretaria() ? (x.school_id || selectedSchoolId) : getEffectiveSchoolId(),
+    teacher_id: x.teacher_id || null
+  };
+}, null, raw => {
+  if (!canManageClassesAndEnrollments()) {
+    return { ok: false, message: "Apenas Gestor escolar e Secretário escolar vinculados a uma unidade escolar podem cadastrar turmas." };
   }
-);
+  const targetSchoolId = isSecretaria() ? (raw.school_id || selectedSchoolId) : getEffectiveSchoolId();
+  if (!targetSchoolId) {
+    return { ok: false, message: "Seu perfil não possui uma unidade escolar vinculada para cadastrar turmas." };
+  }
+  return { ok: true };
+});
 
-$("diary-class")?.addEventListener("change", loadLessons);
+insertForm("enrollment-form", "enrollments", x => ({
+  student_id: x.student_id,
+  class_id: x.class_id,
+  school_year: Number(x.school_year) || new Date().getFullYear(),
+  uses_school_transport: x.uses_school_transport === "true" || x.uses_school_transport === true,
+  status: x.status || "ativa"
+}), null, raw => {
+  if (!canManageClassesAndEnrollments()) {
+    return { ok: false, message: "Apenas Gestor escolar e Secretário escolar vinculados a uma unidade escolar podem realizar matrículas." };
+  }
+  const targetStudent = getScopedStudents().find(s => s.id === raw.student_id);
+  const targetClass = getScopedClasses().find(c => c.id === raw.class_id);
+  if (!targetStudent || !targetClass) {
+    return { ok: false, message: "Selecione um aluno e uma turma da sua unidade escolar." };
+  }
+  return { ok: true };
+});
+
+// --- BOLETINS E HISTÓRICO ESCOLAR (IMPRESSÃO / EMISSÃO) ---
+function getStudentGradesMap(studentId, classId = "") {
+  const map = new Map();
+  for (const g of cachedGrades) {
+    if (g.student_id !== studentId) continue;
+    if (classId && g.class_id && g.class_id !== classId) continue;
+    const subj = String(g.subject || "").trim() || "Componente Curricular";
+    const entry = map.get(subj) || { subject: subj, b1: "—", b2: "—", b3: "—", b4: "—", avg: null };
+    const scoreNum = Number(g.score);
+    const valStr = Number.isFinite(scoreNum) ? scoreNum.toFixed(1).replace(".", ",") : String(g.score ?? "—");
+    const p = String(g.period || "").toLowerCase();
+    if (p.includes("1")) entry.b1 = valStr;
+    else if (p.includes("2")) entry.b2 = valStr;
+    else if (p.includes("3")) entry.b3 = valStr;
+    else if (p.includes("4")) entry.b4 = valStr;
+    else if (!entry.b1 || entry.b1 === "—") entry.b1 = valStr;
+    map.set(subj, entry);
+  }
+
+  for (const entry of map.values()) {
+    const nums = [entry.b1, entry.b2, entry.b3, entry.b4]
+      .map(v => Number(String(v).replace(",", ".")))
+      .filter(n => Number.isFinite(n));
+    if (nums.length) {
+      entry.avg = (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1).replace(".", ",");
+    } else {
+      entry.avg = "—";
+    }
+  }
+  return Array.from(map.values());
+}
+
+function printHtmlDocument(title, bodyHtml) {
+  const win = window.open("", "_blank", "width=900,height=700");
+  if (!win) {
+    notice("Permita pop-ups do navegador para visualizar e imprimir o documento.", true);
+    return;
+  }
+  win.document.write(`<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>${escapeHtml(title)}</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 28px; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; color: #0f172a; }
+    .meta { font-size: 0.85rem; color: #475569; margin-bottom: 18px; line-height: 1.5; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.85rem; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; }
+    .print-bar { margin-bottom: 18px; display: flex; gap: 10px; }
+    @media print { .print-bar { display: none; } body { margin: 12px; } }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <button type="button" onclick="window.print()" style="padding:8px 14px;font-weight:700;cursor:pointer;">Imprimir / Salvar PDF</button>
+    <button type="button" onclick="window.close()" style="padding:8px 14px;cursor:pointer;">Fechar</button>
+  </div>
+  ${bodyHtml}
+</body>
+</html>`);
+  win.document.close();
+}
+
+function buildStudentBulletinSheet(student) {
+  const school = cachedSchools.find(s => s.id === student.school_id) || getActiveSchool();
+  const enrollments = cachedEnrollments.filter(e => e.student_id === student.id);
+  const latestEnr = enrollments[0];
+  const cls = latestEnr ? cachedClasses.find(c => c.id === latestEnr.class_id) : null;
+  const grades = getStudentGradesMap(student.id, cls?.id || "");
+
+  const rowsHtml = grades.length
+    ? grades.map(g => `<tr>
+        <td>${escapeHtml(g.subject)}</td>
+        <td>${escapeHtml(g.b1)}</td>
+        <td>${escapeHtml(g.b2)}</td>
+        <td>${escapeHtml(g.b3)}</td>
+        <td>${escapeHtml(g.b4)}</td>
+        <td><strong>${escapeHtml(g.avg)}</strong></td>
+      </tr>`).join("")
+    : `<tr><td colspan="6">Nenhuma nota lançada até o momento para este estudante.</td></tr>`;
+
+  return `
+    <h1>Boletim Escolar Individual</h1>
+    <div class="meta">
+      <strong>Unidade Escolar:</strong> ${escapeHtml(school?.name || "—")}<br>
+      <strong>Estudante:</strong> ${escapeHtml(student.full_name)} · <strong>CPF:</strong> ${escapeHtml(formatCpf(student.cpf))} · <strong>Nascimento:</strong> ${escapeHtml(student.birth_date || "—")}<br>
+      <strong>Turma:</strong> ${escapeHtml(cls ? formatClassLabel(cls) : "Não enturmado")} · <strong>Ano Letivo:</strong> ${escapeHtml(String(latestEnr?.school_year || new Date().getFullYear()))}
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Componente / Disciplina</th>
+          <th>1º Bim.</th>
+          <th>2º Bim.</th>
+          <th>3º Bim.</th>
+          <th>4º Bim.</th>
+          <th>Média</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+}
+
+function buildStudentHistoryHtml(student) {
+  const school = cachedSchools.find(s => s.id === student.school_id) || getActiveSchool();
+  const enrollments = cachedEnrollments.filter(e => e.student_id === student.id);
+  const transfers = cachedStudentTransfers.filter(t => t.student_id === student.id);
+
+  const enrRows = enrollments.length
+    ? enrollments.map(en => {
+        const cls = cachedClasses.find(c => c.id === en.class_id);
+        return `<tr>
+          <td>${escapeHtml(String(en.school_year || "—"))}</td>
+          <td>${escapeHtml(cls?.grade_level || "—")}</td>
+          <td>${escapeHtml(cls?.name || "—")}</td>
+          <td>${escapeHtml(en.status || "—")}</td>
+        </tr>`;
+      }).join("")
+    : `<tr><td colspan="4">Sem registros de matrícula anteriores.</td></tr>`;
+
+  const trRows = transfers.map(t =>
+    `<li><strong>${escapeHtml(formatBrDate(t.transfer_date))}</strong> (${escapeHtml(t.type === "rede" ? "Transferência na Rede" : "Transferência Externa")}): ${escapeHtml(t.origin_school_name || "—")} &rarr; ${escapeHtml(t.target_school_name || t.destination_school || "—")}${t.reason ? ` (${escapeHtml(t.reason)})` : ""}</li>`
+  ).join("");
+
+  return `
+    <h1>Histórico Escolar e Registro Acadêmico</h1>
+    <div class="meta">
+      <strong>Unidade de Referência:</strong> ${escapeHtml(school?.name || "Rede Municipal")}<br>
+      <strong>Estudante:</strong> ${escapeHtml(student.full_name)} · <strong>CPF:</strong> ${escapeHtml(formatCpf(student.cpf))} · <strong>Nascimento:</strong> ${escapeHtml(student.birth_date || "—")}<br>
+      <strong>Responsável:</strong> ${escapeHtml(student.guardian_name || "—")} · <strong>PcD:</strong> ${isPcdStudent(student) ? "Sim" : "Não"}<br>
+      <strong>Situação Atual:</strong> ${escapeHtml(getStudentStatusLabel(student))}
+    </div>
+    <h3>Percursos e Matrículas</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Ano Letivo</th>
+          <th>Etapa / Série</th>
+          <th>Turma</th>
+          <th>Situação</th>
+        </tr>
+      </thead>
+      <tbody>${enrRows}</tbody>
+    </table>
+    ${trRows ? `<h3 style="margin-top:18px;">Movimentações e Transferências</h3><ul>${trRows}</ul>` : ""}
+    ${student.notes ? `<p style="margin-top:14px;"><strong>Observações:</strong> ${escapeHtml(student.notes)}</p>` : ""}
+  `;
+}
+
+$("btn-emit-student-bulletin")?.addEventListener("click", () => {
+  if (!canManageStudentDropdown()) return;
+  const studentId = $("bulletin-student-select")?.value || "";
+  const student = getScopedStudents().find(s => s.id === studentId);
+  if (!student) {
+    notice("Selecione um aluno para emitir o boletim individual.", true);
+    return;
+  }
+  printHtmlDocument(`Boletim - ${student.full_name}`, buildStudentBulletinSheet(student));
+});
+
+$("btn-emit-class-bulletin")?.addEventListener("click", () => {
+  if (!canManageStudentDropdown()) return;
+  const classId = $("bulletin-class-select")?.value || "";
+  const cls = getScopedClasses().find(c => c.id === classId);
+  if (!cls) {
+    notice("Selecione uma turma para emitir o boletim por turma.", true);
+    return;
+  }
+
+  const enrolledStudentIds = new Set(
+    cachedEnrollments
+      .filter(e => e.class_id === cls.id && e.status !== "cancelada" && e.student_id)
+      .map(e => e.student_id)
+  );
+  const classStudents = getScopedStudents().filter(s => enrolledStudentIds.has(s.id));
+  const sheetsHtml = classStudents.length
+    ? classStudents.map((stu, idx) => `<div style="${idx > 0 ? "page-break-before: always; margin-top: 24px;" : ""}">${buildStudentBulletinSheet(stu)}</div>`).join("")
+    : `<p>Nenhum aluno matriculado nesta turma.</p>`;
+
+  printHtmlDocument(`Boletins da Turma - ${cls.name}`, sheetsHtml);
+});
+
+$("btn-emit-student-history")?.addEventListener("click", () => {
+  if (!canManageStudentDropdown()) return;
+  const studentId = $("history-student-select")?.value || "";
+  const student = getScopedStudents().find(s => s.id === studentId);
+  if (!student) {
+    notice("Selecione um aluno para emitir o histórico escolar.", true);
+    return;
+  }
+  printHtmlDocument(`Histórico Escolar - ${student.full_name}`, buildStudentHistoryHtml(student));
+});
+
+// --- DIÁRIO DE CLASSE: AULAS E FREQUÊNCIA ---
 async function loadLessons() {
-  if (!supabase || !canAccessDiary()) return;
-  const classId = $("diary-class")?.value;
-  if (!classId) {
-    if ($("lessons-body")) $("lessons-body").innerHTML = '<tr><td colspan="4">Selecione uma turma para ver o diário.</td></tr>';
+  if (!canAccessDiary()) {
+    if ($("lessons-body")) {
+      $("lessons-body").innerHTML = '<tr><td colspan="4">Diário disponível para Gestor escolar, Secretário escolar e Professor vinculados a uma unidade.</td></tr>';
+    }
     return;
   }
-  const allowedClassIds = new Set(getScopedClasses().map(c => c.id));
-  if (!allowedClassIds.has(classId)) {
-    if ($("lessons-body")) $("lessons-body").innerHTML = '<tr><td colspan="4">Turma fora do escopo da unidade escolar.</td></tr>';
-    return;
-  }
-  const { data, error } = await supabase.from("lessons").select("*").eq("class_id", classId).order("lesson_date", { ascending: false });
-  if (error) {
-    notice(error.message, true);
-    return;
-  }
-  if ($("lessons-body")) {
-    $("lessons-body").innerHTML = (data || []).map(l =>
-      `<tr><td>${escapeHtml(l.lesson_date)}</td><td>${escapeHtml(l.subject)}</td><td>${escapeHtml(l.content)}</td><td>${escapeHtml(l.attendance_summary || "—")}</td></tr>`
-    ).join("") || '<tr><td colspan="4">Nenhuma aula registrada para esta turma.</td></tr>';
+  if (!supabase || !$("lessons-body")) return;
+  try {
+    const scopedClassIds = new Set(getScopedClasses().map(c => c.id));
+    if (!scopedClassIds.size) {
+      cachedLessons = [];
+      $("lessons-body").innerHTML = '<tr><td colspan="4">Nenhuma turma vinculada à sua unidade escolar.</td></tr>';
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("lessons")
+      .select("*, classes(name, school_id)")
+      .order("lesson_date", { ascending: false })
+      .limit(100);
+    if (error) throw error;
+
+    const filteredLessons = (data || []).filter(l => {
+      if (l.class_id && scopedClassIds.has(l.class_id)) return true;
+      if (l.classes?.school_id) return l.classes.school_id === getEffectiveSchoolId();
+      return false;
+    });
+    cachedLessons = filteredLessons;
+
+    $("lessons-body").innerHTML = filteredLessons.map(l =>
+      `<tr>
+        <td>${escapeHtml(l.lesson_date)}</td>
+        <td>${escapeHtml(l.classes?.name || "—")}</td>
+        <td>${escapeHtml(l.subject)}</td>
+        <td>${escapeHtml(l.content)}</td>
+      </tr>`
+    ).join("") || '<tr><td colspan="4">Nenhuma aula registrada.</td></tr>';
+  } catch (e) {
+    console.warn("Erro ao carregar aulas:", formatSupabaseError(e), e);
+    $("lessons-body").innerHTML = '<tr><td colspan="4">Registros de aula indisponíveis no momento.</td></tr>';
   }
 }
 
 $("lesson-form")?.addEventListener("submit", async e => {
   e.preventDefault();
-  if (!supabase || !canAccessDiary()) {
+  if (!supabase) return;
+  if (!canAccessDiary()) {
     notice("Seu perfil não tem permissão para registrar aulas.", true);
     return;
   }
@@ -5566,643 +5733,388 @@ $("lesson-form")?.addEventListener("submit", async e => {
     notice("Selecione uma turma pertencente à sua unidade escolar.", true);
     return;
   }
-  const obj = { ...raw, teacher_id: currentProfile?.id || null };
-  const { error } = await supabase.from("lessons").insert(obj);
-  if (error) {
-    notice(error.message, true);
-    return;
+  const payload = {
+    class_id: raw.class_id,
+    lesson_date: raw.lesson_date,
+    subject: raw.subject?.trim(),
+    content: raw.content?.trim(),
+    teacher_id: currentProfile?.id || null
+  };
+  try {
+    const { error } = await supabase.from("lessons").insert(payload);
+    if (error) throw error;
+    e.target.reset();
+    notice("Aula registrada.");
+    await loadLessons();
+  } catch (err) {
+    console.error("Erro ao registrar aula:", formatSupabaseError(err), err);
+    notice(`Não foi possível registrar a aula (${formatSupabaseError(err)}).`, true);
   }
-  e.target.reset();
-  if (obj.class_id && $("diary-class")) $("diary-class").value = obj.class_id;
-  notice("Aula registrada no diário.");
-  loadLessons();
 });
 
 $("load-attendance")?.addEventListener("click", async () => {
-  if (!supabase || !canAccessDiary()) {
+  if (!supabase) return;
+  if (!canAccessDiary()) {
     notice("Seu perfil não tem permissão para lançar frequência.", true);
     return;
   }
-  const classId = $("attendance-class")?.value;
-  const date = $("attendance-date")?.value;
+  const classId = $("attendance-class").value;
+  const date = $("attendance-date").value;
   if (!classId || !date) {
-    notice("Escolha a turma e a data da chamada.", true);
+    notice("Escolha a turma e a data.", true);
     return;
   }
-  const allowedClassIds = new Set(getScopedClasses().map(c => c.id));
-  if (!allowedClassIds.has(classId)) {
+  if (!getScopedClasses().some(c => c.id === classId)) {
     notice("Turma fora do escopo da sua unidade escolar.", true);
     return;
   }
-  const { data: enrolled, error } = await supabase
-    .from("enrollments")
-    .select("student_id, students(full_name)")
-    .eq("class_id", classId)
-    .eq("status", "ativa");
-  if (error) {
-    notice(error.message, true);
-    return;
+
+  try {
+    const { data: enrollments, error: enrollError } = await supabase
+      .from("enrollments")
+      .select("student_id, students(full_name)")
+      .eq("class_id", classId)
+      .eq("status", "ativa");
+    if (enrollError) throw enrollError;
+
+    const { data: existing, error: attError } = await supabase
+      .from("attendance")
+      .select("student_id, status, justification")
+      .eq("class_id", classId)
+      .eq("attendance_date", date);
+    if (attError) throw attError;
+
+    const existingMap = new Map((existing || []).map(x => [x.student_id, x]));
+    attendanceRows = (enrollments || []).map(en => {
+      const prev = existingMap.get(en.student_id);
+      return {
+        student_id: en.student_id,
+        student_name: en.students?.full_name || "Aluno",
+        status: prev?.status || "presente",
+        justification: prev?.justification || ""
+      };
+    });
+
+    if (!attendanceRows.length) {
+      $("attendance-box").classList.add("hidden");
+      notice("Não há alunos com matrícula ativa nessa turma.", true);
+      return;
+    }
+
+    $("attendance-body").innerHTML = attendanceRows.map((r, idx) =>
+      `<tr>
+        <td>${escapeHtml(r.student_name)}</td>
+        <td>
+          <select data-att-idx="${idx}" data-att-field="status">
+            <option value="presente"${r.status === "presente" ? " selected" : ""}>Presente</option>
+            <option value="falta"${r.status === "falta" ? " selected" : ""}>Falta</option>
+            <option value="justificada"${r.status === "justificada" ? " selected" : ""}>Falta justificada</option>
+          </select>
+        </td>
+        <td><input data-att-idx="${idx}" data-att-field="justification" value="${escapeHtml(r.justification)}" placeholder="Observação ou justificativa"></td>
+      </tr>`
+    ).join("");
+
+    $("attendance-box").classList.remove("hidden");
+  } catch (err) {
+    console.error("Erro ao carregar lista de chamada:", formatSupabaseError(err), err);
+    notice(`Não foi possível carregar os alunos da turma (${formatSupabaseError(err)}).`, true);
   }
-  const { data: existing } = await supabase
-    .from("attendance")
-    .select("student_id, status")
-    .eq("class_id", classId)
-    .eq("attendance_date", date);
-  const statusMap = new Map((existing || []).map(x => [x.student_id, x.status]));
-  attendanceRows = (enrolled || []).map(r => ({
-    student_id: r.student_id,
-    student_name: r.students?.full_name || "Aluno",
-    status: statusMap.get(r.student_id) || "presente"
-  }));
-  renderAttendance();
 });
 
-function renderAttendance() {
-  if (!$("attendance-body")) return;
-  if (!attendanceRows.length) {
-    $("attendance-body").innerHTML = '<tr><td colspan="2">Nenhum aluno matriculado nesta turma.</td></tr>';
-    $("save-attendance")?.classList.add("hidden");
-    return;
-  }
-  $("attendance-body").innerHTML = attendanceRows.map((r, i) =>
-    `<tr><td>${escapeHtml(r.student_name)}</td><td>
-      <select data-att="${i}">
-        <option value="presente"${r.status === "presente" ? " selected" : ""}>Presente</option>
-        <option value="falta"${r.status === "falta" ? " selected" : ""}>Falta</option>
-        <option value="justificada"${r.status === "justificada" ? " selected" : ""}>Falta justificada</option>
-      </select>
-    </td></tr>`
-  ).join("");
-  $("save-attendance")?.classList.remove("hidden");
-}
-
 $("attendance-body")?.addEventListener("change", e => {
-  const sel = e.target.closest("[data-att]");
-  if (sel) attendanceRows[Number(sel.dataset.att)].status = sel.value;
+  const el = e.target.closest("[data-att-idx]");
+  if (!el) return;
+  const idx = Number(el.dataset.attIdx);
+  const field = el.dataset.attField;
+  if (attendanceRows[idx] && field) {
+    attendanceRows[idx][field] = el.value;
+  }
+});
+
+$("attendance-body")?.addEventListener("input", e => {
+  const el = e.target.closest("[data-att-idx]");
+  if (!el) return;
+  const idx = Number(el.dataset.attIdx);
+  const field = el.dataset.attField;
+  if (attendanceRows[idx] && field) {
+    attendanceRows[idx][field] = el.value;
+  }
 });
 
 $("save-attendance")?.addEventListener("click", async () => {
-  if (!supabase || !canAccessDiary()) return;
-  const classId = $("attendance-class")?.value;
-  const date = $("attendance-date")?.value;
-  const allowedClassIds = new Set(getScopedClasses().map(c => c.id));
-  if (!allowedClassIds.has(classId)) {
+  if (!supabase) return;
+  if (!canAccessDiary()) {
+    notice("Seu perfil não tem permissão para salvar frequência.", true);
+    return;
+  }
+  const classId = $("attendance-class").value;
+  const date = $("attendance-date").value;
+  if (!classId || !date || !attendanceRows.length) return;
+  if (!getScopedClasses().some(c => c.id === classId)) {
     notice("Turma fora do escopo da sua unidade escolar.", true);
     return;
   }
-  const rows = attendanceRows.map(r => ({
+
+  const payload = attendanceRows.map(r => ({
     class_id: classId,
     student_id: r.student_id,
     attendance_date: date,
     status: r.status,
+    justification: r.justification?.trim() || null,
     recorded_by: currentProfile?.id || null
   }));
-  const { error } = await supabase.from("attendance").upsert(rows, { onConflict: "class_id,student_id,attendance_date" });
-  if (error) {
-    notice(error.message, true);
-    return;
+
+  try {
+    const { error } = await supabase
+      .from("attendance")
+      .upsert(payload, { onConflict: "class_id,student_id,attendance_date" });
+    if (error) throw error;
+    notice("Frequência salva com sucesso.");
+  } catch (err) {
+    console.error("Erro ao salvar frequência:", formatSupabaseError(err), err);
+    notice(`Não foi possível salvar a frequência (${formatSupabaseError(err)}).`, true);
   }
-  notice("Frequência salva com sucesso.");
 });
 
-// --- EMISSÃO DE BOLETIM INDIVIDUAL, BOLETIM POR TURMA E HISTÓRICO ESCOLAR ---
-const GRADES_STORAGE_KEY = "ge_boletim_notas_v1";
-let cachedGrades = loadLocalJson(getScopedStorageKey(GRADES_STORAGE_KEY), []);
+if ($("attendance-date")) $("attendance-date").value = getTodayIso();
+if ($('input[name="lesson_date"]')) $('input[name="lesson_date"]').value = getTodayIso();
+if ($('input[name="census_year"]')) $('input[name="census_year"]').value = new Date().getFullYear();
+document.querySelectorAll('input[name="school_year"]').forEach(x => x.value = new Date().getFullYear());
 
-function getStudentClass(student) {
-  const activeEnrollment = cachedEnrollments.find(
-    en => en.student_id === student.id && en.status === "ativa"
-  );
-  const anyEnrollment = activeEnrollment || cachedEnrollments.find(en => en.student_id === student.id);
-  const classId = anyEnrollment?.class_id || student.aee_class_id || "";
-  return cachedClasses.find(c => c.id === classId) || null;
-}
-
-function getStudentSchool(student, cls = null) {
-  const schoolId = student.school_id || cls?.school_id || getEffectiveSchoolId();
-  return cachedSchools.find(s => s.id === schoolId) || null;
-}
-
-function getSubjectsForStudent(student, cls = null) {
-  const school = getStudentSchool(student, cls);
-  const schoolId = school?.id || "";
-  const scopedItems = cachedCurriculum.filter(
-    item => !item.school_id || item.school_id === schoolId
-  );
-
-  const stageText = String(cls?.grade_level || "").toLowerCase();
-  let stageFiltered = scopedItems;
-  if (stageText.includes("infantil")) {
-    stageFiltered = scopedItems.filter(i => String(i.stage || "").toLowerCase().includes("infantil"));
-  } else if (stageText.includes("6") || stageText.includes("7") || stageText.includes("8") || stageText.includes("9") || stageText.includes("ii")) {
-    stageFiltered = scopedItems.filter(i => String(i.stage || "").toLowerCase().includes("ii"));
-  } else if (stageText.includes("1") || stageText.includes("2") || stageText.includes("3") || stageText.includes("4") || stageText.includes("5") || stageText.includes("fundamental")) {
-    stageFiltered = scopedItems.filter(i => !String(i.stage || "").toLowerCase().includes("infantil"));
-  }
-
-  const sourceList = stageFiltered.length ? stageFiltered : scopedItems;
-  const uniqueSubjects = Array.from(new Set(sourceList.map(i => i.subject).filter(Boolean)));
-  if (uniqueSubjects.length) return uniqueSubjects;
-  return ["Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia"];
-}
-
-function getGradeValue(studentId, classId, subject, period) {
-  const found = cachedGrades.find(
-    g =>
-      g.student_id === studentId &&
-      String(g.class_id || "") === String(classId || "") &&
-      String(g.subject || "").toLowerCase() === String(subject || "").toLowerCase() &&
-      String(g.period || "") === String(period || "")
-  );
-  return found && found.score !== undefined && found.score !== null && found.score !== ""
-    ? String(found.score)
-    : "";
-}
-
-async function setGradeValue(studentId, classId, subject, period, rawScore) {
-  const cleanScore = String(rawScore ?? "").trim();
-  const normalizedClassId = classId || "";
-  cachedGrades = cachedGrades.filter(
-    g =>
-      !(
-        g.student_id === studentId &&
-        String(g.class_id || "") === normalizedClassId &&
-        String(g.subject || "").toLowerCase() === String(subject || "").toLowerCase() &&
-        String(g.period || "") === String(period || "")
-      )
-  );
-
-  if (cleanScore !== "") {
-    const parsedNum = Number(cleanScore.replace(",", "."));
-    const formattedScore = Number.isFinite(parsedNum) ? parsedNum.toFixed(1) : cleanScore;
-    const entry = {
-      id: `grade-${studentId}-${normalizedClassId}-${subject}-${period}-${Date.now()}`,
-      student_id: studentId,
-      class_id: normalizedClassId,
-      subject,
-      period,
-      score: formattedScore,
-      updated_at: new Date().toISOString()
-    };
-    cachedGrades.push(entry);
-
-    if (supabase && normalizedClassId && Number.isFinite(parsedNum)) {
-      try {
-        await supabase.from("student_grades").upsert({
-          student_id: studentId,
-          class_id: normalizedClassId,
-          subject,
-          period,
-          score: Number(parsedNum.toFixed(1)),
-          updated_by: currentProfile?.id || null
-        }, { onConflict: "student_id,class_id,subject,period" });
-      } catch {
-        // Mantém salvo localmente caso a tabela opcional não exista no banco
-      }
-    }
-  }
-
-  saveLocalJson(getScopedStorageKey(GRADES_STORAGE_KEY), cachedGrades);
-}
-
-function computeAverage(values) {
-  const nums = values
-    .map(v => Number(String(v || "").replace(",", ".")))
-    .filter(n => Number.isFinite(n));
-  if (!nums.length) return "—";
-  const avg = nums.reduce((acc, n) => acc + n, 0) / nums.length;
-  return avg.toFixed(1);
-}
-
-function printHtmlDocument(title, bodyHtml) {
-  const win = window.open("", "_blank", "width=900,height=700");
-  if (!win) {
-    notice("Permita pop-ups no navegador para visualizar e imprimir o documento.", true);
-    return;
-  }
-  win.document.write(`<!DOCTYPE html>
-  <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8">
-    <title>${escapeHtml(title)}</title>
-    <style>
-      body { font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 28px; }
-      h1 { font-size: 1.35rem; margin: 0 0 6px; color: #0f172a; }
-      h2 { font-size: 1.05rem; margin: 20px 0 8px; color: #1e293b; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
-      .meta { font-size: 0.88rem; color: #475569; margin-bottom: 16px; line-height: 1.5; }
-      table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
-      th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; }
-      th { background: #f1f5f9; font-weight: 700; }
-      .page-break { page-break-after: always; }
-      @media print { .no-print { display: none; } body { margin: 12px; } }
-    </style>
-  </head>
-  <body>
-    <div class="no-print" style="margin-bottom:16px;">
-      <button onclick="window.print()" style="padding:8px 14px;font-weight:700;cursor:pointer;">Imprimir / Salvar PDF</button>
-    </div>
-    ${bodyHtml}
-  </body>
-  </html>`);
-  win.document.close();
-}
-
-function buildStudentBulletinSheet(student) {
-  const cls = getStudentClass(student);
-  const school = getStudentSchool(student, cls);
-  const subjects = getSubjectsForStudent(student, cls);
-  const periods = ["1º Bimestre", "2º Bimestre", "3º Bimestre", "4º Bimestre"];
-
-  const rowsHtml = subjects.map(subj => {
-    const scores = periods.map(p => getGradeValue(student.id, cls?.id || "", subj, p));
-    const avg = computeAverage(scores);
-    const numericAvg = Number(avg);
-    const situation = Number.isFinite(numericAvg)
-      ? (numericAvg >= 6.0 ? "Aprovado" : "Em recuperação")
-      : "Em curso";
-
-    return `<tr>
-      <td><strong>${escapeHtml(subj)}</strong></td>
-      <td>${escapeHtml(scores[0] || "—")}</td>
-      <td>${escapeHtml(scores[1] || "—")}</td>
-      <td>${escapeHtml(scores[2] || "—")}</td>
-      <td>${escapeHtml(scores[3] || "—")}</td>
-      <td><strong>${escapeHtml(avg)}</strong></td>
-      <td>${escapeHtml(situation)}</td>
-    </tr>`;
-  }).join("");
-
-  return `
-    <h1>Boletim Escolar Individual</h1>
-    <div class="meta">
-      <strong>Unidade Escolar:</strong> ${escapeHtml(school?.name || "—")} ${school?.inep_code ? `(INEP: ${escapeHtml(school.inep_code)})` : ""}<br>
-      <strong>Estudante:</strong> ${escapeHtml(student.full_name)} · <strong>CPF:</strong> ${escapeHtml(formatCpf(student.cpf))} · <strong>Nascimento:</strong> ${escapeHtml(student.birth_date || "—")}<br>
-      <strong>Turma:</strong> ${escapeHtml(cls ? formatClassLabel(cls) : "Não enturmado")} · <strong>Ano Letivo:</strong> ${escapeHtml(String(cls?.school_year || new Date().getFullYear()))}
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Componente / Atividade</th>
-          <th>1º Bim.</th>
-          <th>2º Bim.</th>
-          <th>3º Bim.</th>
-          <th>4º Bim.</th>
-          <th>Média</th>
-          <th>Situação</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
-  `;
-}
-
-function buildStudentHistoryHtml(student) {
-  const cls = getStudentClass(student);
-  const school = getStudentSchool(student, cls);
-  const subjects = getSubjectsForStudent(student, cls);
-  const periods = ["1º Bimestre", "2º Bimestre", "3º Bimestre", "4º Bimestre"];
-  const studentEnrollments = cachedEnrollments.filter(en => en.student_id === student.id);
-
-  const enrollmentRows = studentEnrollments.map(en => {
-    const enClass = cachedClasses.find(c => c.id === en.class_id);
-    const enSchool = cachedSchools.find(s => s.id === enClass?.school_id) || school;
-    return `<tr>
-      <td>${escapeHtml(String(en.school_year || new Date().getFullYear()))}</td>
-      <td>${escapeHtml(enSchool?.name || "—")}</td>
-      <td>${escapeHtml(enClass?.grade_level || "—")}</td>
-      <td>${escapeHtml(enClass?.name || "—")}</td>
-      <td>${escapeHtml(en.status || "—")}</td>
-    </tr>`;
-  }).join("") || `<tr>
-    <td>${escapeHtml(String(cls?.school_year || new Date().getFullYear()))}</td>
-    <td>${escapeHtml(school?.name || "—")}</td>
-    <td>${escapeHtml(cls?.grade_level || "—")}</td>
-    <td>${escapeHtml(cls?.name || "—")}</td>
-    <td>${escapeHtml(getStudentStatusLabel(student))}</td>
-  </tr>`;
-
-  const subjectRows = subjects.map(subj => {
-    const scores = periods.map(p => getGradeValue(student.id, cls?.id || "", subj, p));
-    const avg = computeAverage(scores);
-    return `<tr>
-      <td><strong>${escapeHtml(subj)}</strong></td>
-      <td>${escapeHtml(scores[0] || "—")}</td>
-      <td>${escapeHtml(scores[1] || "—")}</td>
-      <td>${escapeHtml(scores[2] || "—")}</td>
-      <td>${escapeHtml(scores[3] || "—")}</td>
-      <td><strong>${escapeHtml(avg)}</strong></td>
-    </tr>`;
-  }).join("");
-
-  return `
-    <h1>Histórico Escolar do Estudante</h1>
-    <div class="meta">
-      <strong>Estudante:</strong> ${escapeHtml(student.full_name)} · <strong>CPF:</strong> ${escapeHtml(formatCpf(student.cpf))}<br>
-      <strong>Data de Nascimento:</strong> ${escapeHtml(student.birth_date || "—")} · <strong>Cor/Raça:</strong> ${escapeHtml(student.race_color || "Não declarada")} · <strong>PcD:</strong> ${isPcdStudent(student) ? "Sim" : "Não"}<br>
-      <strong>Responsável:</strong> ${escapeHtml(student.guardian_name || "—")} · <strong>Telefone:</strong> ${escapeHtml(student.guardian_phone || "—")}<br>
-      <strong>Unidade Atual:</strong> ${escapeHtml(school?.name || "—")} ${school?.inep_code ? `(INEP: ${escapeHtml(school.inep_code)})` : ""}
-    </div>
-    <h2>Percurso Escolar e Matrículas</h2>
-    <table>
-      <thead>
-        <tr>
-          <th>Ano Letivo</th>
-          <th>Unidade Escolar</th>
-          <th>Etapa / Ano</th>
-          <th>Turma</th>
-          <th>Situação</th>
-        </tr>
-      </thead>
-      <tbody>${enrollmentRows}</tbody>
-    </table>
-    <h2>Aproveitamento por Componente Curricular</h2>
-    <table>
-      <thead>
-        <tr>
-          <th>Componente / Atividade</th>
-          <th>1º Bim.</th>
-          <th>2º Bim.</th>
-          <th>3º Bim.</th>
-          <th>4º Bim.</th>
-          <th>Média Final</th>
-        </tr>
-      </thead>
-      <tbody>${subjectRows}</tbody>
-    </table>
-  `;
-}
-
-// --- EDIÇÃO DE NOTAS POR TURMA (PROFESSOR, GESTOR E SECRETÁRIO ESCOLAR) ---
-function canManageClassGrades() {
-  return ["professor", "gestor", "secretario_escolar"].includes(currentProfile?.role) && hasBoundSchoolUnit();
-}
-
-function getStudentsForClass(classId) {
+// --- BOLETIM DE NOTAS POR TURMA (PROFESSOR, GESTOR, SECRETÁRIO ESCOLAR) ---
+function getClassEnrolledStudentsList(classId) {
   if (!classId) return [];
-  const enrolledIds = new Set(
+  const activeIds = new Set(
     cachedEnrollments
-      .filter(en => en.class_id === classId && en.status !== "cancelada" && en.student_id)
-      .map(en => en.student_id)
+      .filter(e => e.class_id === classId && e.status !== "cancelada" && e.student_id)
+      .map(e => e.student_id)
   );
-  return getScopedStudents()
-    .filter(s => enrolledIds.has(s.id))
+  return cachedStudents
+    .filter(s => activeIds.has(s.id) || s.class_id === classId)
     .sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR"));
 }
 
-function getSubjectsForClass(cls) {
-  if (!cls) return [];
-  const school = cachedSchools.find(s => s.id === cls.school_id) || getActiveSchool();
-  const schoolId = school?.id || "";
-  const scopedItems = cachedCurriculum.filter(
-    item => !item.school_id || item.school_id === schoolId
+function getGradeValueForStudent(classId, studentId, subject, period) {
+  const cleanSubj = String(subject || "").trim().toLowerCase();
+  const found = cachedGrades.find(
+    g =>
+      g.class_id === classId &&
+      g.student_id === studentId &&
+      String(g.subject || "").trim().toLowerCase() === cleanSubj &&
+      String(g.period || "") === String(period || "")
   );
-  const stageText = String(cls.grade_level || "").toLowerCase();
-  let stageFiltered = scopedItems;
-  if (stageText.includes("infantil")) {
-    stageFiltered = scopedItems.filter(i => String(i.stage || "").toLowerCase().includes("infantil"));
-  } else if (stageText.includes("6") || stageText.includes("7") || stageText.includes("8") || stageText.includes("9") || stageText.includes("ii")) {
-    stageFiltered = scopedItems.filter(i => String(i.stage || "").toLowerCase().includes("ii"));
-  } else if (stageText.includes("1") || stageText.includes("2") || stageText.includes("3") || stageText.includes("4") || stageText.includes("5") || stageText.includes("fundamental")) {
-    stageFiltered = scopedItems.filter(i => !String(i.stage || "").toLowerCase().includes("infantil"));
-  }
-  const sourceList = stageFiltered.length ? stageFiltered : scopedItems;
-  const uniqueSubjects = Array.from(new Set(sourceList.map(i => i.subject).filter(Boolean)));
-  return uniqueSubjects.length ? uniqueSubjects : ["Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia"];
-}
-
-function fillClassGradesSubjectSelect(cls) {
-  const select = $("class-grades-subject");
-  if (!select) return;
-  const oldVal = select.value;
-  const subjects = getSubjectsForClass(cls);
-  select.innerHTML = subjects
-    .map(subj => `<option value="${escapeHtml(subj)}">${escapeHtml(subj)}</option>`)
-    .join("");
-  if (subjects.includes(oldVal)) select.value = oldVal;
+  if (!found || found.score === undefined || found.score === null || found.score === "") return "";
+  return String(found.score).replace(".", ",");
 }
 
 function renderClassGradesSheet() {
   const body = $("class-grades-body");
-  if (!body || !canManageClassGrades()) return;
+  if (!body || !canManageClassDropdown()) return;
 
   const classId = $("class-grades-class")?.value || "";
-  const cls = getScopedClasses().find(c => c.id === classId) || null;
-  if (!cls) {
-    if ($("class-grades-subject")) $("class-grades-subject").innerHTML = "";
-    body.innerHTML = '<tr><td colspan="7">Selecione uma turma para lançar ou editar notas dos alunos.</td></tr>';
+  const subject = String($("class-grades-subject")?.value || "").trim();
+  const period = $("class-grades-period")?.value || "1º Bimestre";
+
+  if (!classId) {
+    body.innerHTML = '<tr><td colspan="5">Selecione uma turma para lançar ou conferir as notas no boletim.</td></tr>';
     return;
   }
 
-  fillClassGradesSubjectSelect(cls);
-  const subject = $("class-grades-subject")?.value || getSubjectsForClass(cls)[0] || "Língua Portuguesa";
-  const students = getStudentsForClass(cls.id);
-  const periods = ["1º Bimestre", "2º Bimestre", "3º Bimestre", "4º Bimestre"];
-
+  const students = getClassEnrolledStudentsList(classId);
   if (!students.length) {
-    body.innerHTML = '<tr><td colspan="7">Nenhum aluno matriculado nesta turma.</td></tr>';
+    body.innerHTML = '<tr><td colspan="5">Nenhum aluno encontrado nesta turma.</td></tr>';
     return;
   }
 
   body.innerHTML = students.map((stu, idx) => {
-    const b1 = getGradeValue(stu.id, cls.id, subject, periods[0]);
-    const b2 = getGradeValue(stu.id, cls.id, subject, periods[1]);
-    const b3 = getGradeValue(stu.id, cls.id, subject, periods[2]);
-    const b4 = getGradeValue(stu.id, cls.id, subject, periods[3]);
-    const avg = computeAverage([b1, b2, b3, b4]);
-    const numAvg = Number(avg);
-    const statusLabel = Number.isFinite(numAvg)
-      ? (numAvg >= 6.0 ? "Aprovado" : "Recuperação")
-      : "—";
-
-    const renderScoreInput = (periodLabel, val) =>
-      `<input type="number" step="0.1" min="0" max="10" style="width:74px;" data-grade-student="${escapeHtml(stu.id)}" data-grade-period="${escapeHtml(periodLabel)}" value="${escapeHtml(val)}" placeholder="0.0">`;
+    const val = getGradeValueForStudent(classId, stu.id, subject, period);
+    const num = Number(String(val).replace(",", "."));
+    const sit = val === ""
+      ? "Aguardando nota"
+      : (Number.isFinite(num) && num >= 6 ? "Aprovado / Regular" : "Atenção / Recuperação");
 
     return `<tr>
-      <td><strong>${idx + 1}</strong></td>
+      <td>${idx + 1}</td>
       <td><strong>${escapeHtml(stu.full_name)}</strong></td>
-      <td>${renderScoreInput(periods[0], b1)}</td>
-      <td>${renderScoreInput(periods[1], b2)}</td>
-      <td>${renderScoreInput(periods[2], b3)}</td>
-      <td>${renderScoreInput(periods[3], b4)}</td>
-      <td><strong>${escapeHtml(avg)}</strong> <span class="muted small">(${escapeHtml(statusLabel)})</span></td>
+      <td>${escapeHtml(formatCpf(stu.cpf))}</td>
+      <td>
+        <input
+          type="text"
+          inputmode="decimal"
+          data-grade-student="${escapeHtml(stu.id)}"
+          value="${escapeHtml(val)}"
+          placeholder="0,0 a 10,0"
+          style="max-width:110px;"
+        >
+      </td>
+      <td>${escapeHtml(sit)}</td>
     </tr>`;
   }).join("");
 }
 
-$("class-grades-class")?.addEventListener("change", () => {
-  renderClassGradesSheet();
-});
+$("class-grades-class")?.addEventListener("change", renderClassGradesSheet);
+$("class-grades-subject")?.addEventListener("input", renderClassGradesSheet);
+$("class-grades-period")?.addEventListener("change", renderClassGradesSheet);
 
-$("class-grades-subject")?.addEventListener("change", () => {
-  renderClassGradesSheet();
-});
-
-$("class-grades-body")?.addEventListener("input", e => {
-  const input = e.target.closest("[data-grade-student]");
-  if (!input) return;
-  const row = input.closest("tr");
-  if (!row) return;
-  const inputs = Array.from(row.querySelectorAll("[data-grade-student]"));
-  const avg = computeAverage(inputs.map(el => el.value));
-  const numAvg = Number(avg);
-  const statusLabel = Number.isFinite(numAvg)
-    ? (numAvg >= 6.0 ? "Aprovado" : "Recuperação")
-    : "—";
-  const lastCell = row.lastElementChild;
-  if (lastCell) {
-    lastCell.innerHTML = `<strong>${escapeHtml(avg)}</strong> <span class="muted small">(${escapeHtml(statusLabel)})</span>`;
-  }
-});
-
-$("save-class-grades-btn")?.addEventListener("click", async () => {
-  if (!canManageClassGrades()) {
-    notice("Apenas Professor, Gestor escolar ou Secretário escolar podem salvar notas.", true);
+$("save-class-grades")?.addEventListener("click", async () => {
+  if (!canManageClassDropdown()) {
+    notice("Seu perfil não tem permissão para lançar notas.", true);
     return;
   }
+
   const classId = $("class-grades-class")?.value || "";
-  const cls = getScopedClasses().find(c => c.id === classId);
-  if (!cls) {
+  const subject = String($("class-grades-subject")?.value || "").trim();
+  const period = $("class-grades-period")?.value || "1º Bimestre";
+
+  if (!classId) {
     notice("Selecione uma turma antes de salvar as notas.", true);
     return;
   }
-  const subject = $("class-grades-subject")?.value;
   if (!subject) {
-    notice("Selecione a disciplina/componente.", true);
+    notice("Informe o componente curricular / disciplina antes de salvar as notas.", true);
     return;
   }
 
-  const gradeInputs = Array.from(document.querySelectorAll("#class-grades-body [data-grade-student]"));
-  for (const inp of gradeInputs) {
-    const raw = String(inp.value || "").trim();
-    if (raw !== "") {
-      const num = Number(raw.replace(",", "."));
-      if (!Number.isFinite(num) || num < 0 || num > 10) {
-        notice(`Nota inválida ("${raw}"): informe um valor entre 0 e 10.`, true);
-        inp.focus();
-        return;
-      }
+  const inputs = Array.from(document.querySelectorAll("#class-grades-body [data-grade-student]"));
+  if (!inputs.length) {
+    notice("Nenhum estudante disponível para salvar notas.", true);
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  const updates = [];
+
+  for (const inp of inputs) {
+    const studentId = inp.dataset.gradeStudent;
+    const rawVal = String(inp.value || "").trim().replace(",", ".");
+    if (rawVal === "") continue;
+
+    const numScore = Number(rawVal);
+    if (!Number.isFinite(numScore) || numScore < 0 || numScore > 10) {
+      notice("Nota inválida: informe valores numéricos entre 0,0 e 10,0.", true);
+      return;
+    }
+
+    updates.push({
+      id: `grade-${classId}-${studentId}-${subject.toLowerCase()}-${period}`,
+      class_id: classId,
+      student_id: studentId,
+      subject,
+      period,
+      score: Number(numScore.toFixed(1)),
+      updated_at: nowIso
+    });
+  }
+
+  if (!updates.length) {
+    notice("Preencha ao menos uma nota válida para salvar.", true);
+    return;
+  }
+
+  const byKey = new Map(
+    cachedGrades.map(g => [`${g.class_id}|${g.student_id}|${String(g.subject || "").toLowerCase()}|${g.period}`, g])
+  );
+  for (const u of updates) {
+    const key = `${u.class_id}|${u.student_id}|${String(u.subject || "").toLowerCase()}|${u.period}`;
+    byKey.set(key, u);
+  }
+  cachedGrades = Array.from(byKey.values());
+  saveLocalJson(getScopedStorageKey(GRADES_STORAGE_KEY), cachedGrades);
+
+  if (supabase) {
+    try {
+      await supabase.from("student_grades").upsert(
+        updates.map(u => ({
+          class_id: u.class_id,
+          student_id: u.student_id,
+          subject: u.subject,
+          period: u.period,
+          score: u.score,
+          updated_at: u.updated_at,
+          recorded_by: currentProfile?.id || null
+        })),
+        { onConflict: "class_id,student_id,subject,period" }
+      );
+    } catch (err) {
+      console.warn("Notas salvas localmente; tabela remota student_grades opcional:", formatSupabaseError(err));
     }
   }
 
-  for (const inp of gradeInputs) {
-    const studentId = inp.dataset.gradeStudent;
-    const period = inp.dataset.gradePeriod;
-    await setGradeValue(studentId, cls.id, subject, period, inp.value);
-  }
-
   renderClassGradesSheet();
-  notice(`Notas de "${subject}" salvas para a turma "${cls.name}".`);
+  notice(`Boletim salvo (${updates.length} nota(s) registrada(s) em ${subject} · ${period}).`);
 });
 
-// --- NÚMERO DE CHAMADA NA TURMA (PROFESSOR, GESTOR E SECRETÁRIO ESCOLAR) ---
-const CALL_NUMBERS_STORAGE_KEY = "ge_numeros_chamada_turma_v1";
-let cachedCallNumbers = loadLocalJson(getScopedStorageKey(CALL_NUMBERS_STORAGE_KEY), {});
-
-function canManageCallNumbers() {
-  return ["professor", "gestor", "secretario_escolar"].includes(currentProfile?.role) && hasBoundSchoolUnit();
-}
-
-function getCallNumberMapForClass(classId) {
+// --- NÚMERO DE CHAMADA POR TURMA (PROFESSOR, GESTOR, SECRETÁRIO ESCOLAR) ---
+function getClassCallNumbersMap(classId) {
   if (!classId) return {};
-  return cachedCallNumbers[classId] && typeof cachedCallNumbers[classId] === "object"
-    ? cachedCallNumbers[classId]
-    : {};
-}
-
-function getStudentCallNumber(classId, studentId, fallbackIndex = 0) {
-  const map = getCallNumberMapForClass(classId);
-  const raw = map[studentId];
-  if (raw !== undefined && raw !== null && String(raw).trim() !== "") {
-    return Number(raw);
-  }
-  return fallbackIndex + 1;
+  return cachedCallNumbers[classId] || {};
 }
 
 function renderCallNumberSheet() {
   const body = $("call-number-body");
-  if (!body || !canManageCallNumbers()) return;
+  if (!body || !canManageClassDropdown()) return;
 
   const classId = $("call-number-class")?.value || "";
-  const cls = getScopedClasses().find(c => c.id === classId) || null;
-  if (!cls) {
-    body.innerHTML = '<tr><td colspan="4">Selecione uma turma para definir ou reordenar os números de chamada.</td></tr>';
+  if (!classId) {
+    body.innerHTML = '<tr><td colspan="4">Selecione uma turma para definir ou conferir os números de chamada.</td></tr>';
     return;
   }
 
-  const students = getStudentsForClass(cls.id).sort((a, b, arr) => {
-    const idxA = getStudentsForClass(cls.id).indexOf(a);
-    const idxB = getStudentsForClass(cls.id).indexOf(b);
-    const nA = getStudentCallNumber(cls.id, a.id, idxA);
-    const nB = getStudentCallNumber(cls.id, b.id, idxB);
-    if (nA !== nB) return nA - nB;
-    return String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR");
-  });
-
+  const students = getClassEnrolledStudentsList(classId);
   if (!students.length) {
-    body.innerHTML = '<tr><td colspan="4">Nenhum aluno matriculado nesta turma.</td></tr>';
+    body.innerHTML = '<tr><td colspan="4">Nenhum aluno encontrado nesta turma.</td></tr>';
     return;
   }
 
+  const map = getClassCallNumbersMap(classId);
   body.innerHTML = students.map((stu, idx) => {
-    const currentNum = getStudentCallNumber(cls.id, stu.id, idx);
+    const currentNum = map[stu.id] !== undefined && map[stu.id] !== "" ? map[stu.id] : (idx + 1);
     return `<tr>
+      <td><strong>${escapeHtml(stu.full_name)}</strong></td>
+      <td>${escapeHtml(formatCpf(stu.cpf))}</td>
+      <td>${idx + 1}</td>
       <td>
         <input
           type="number"
           min="1"
           max="999"
-          style="width:78px;"
           data-call-student="${escapeHtml(stu.id)}"
           value="${escapeHtml(String(currentNum))}"
+          style="max-width:95px;"
         >
       </td>
-      <td><strong>${escapeHtml(stu.full_name)}</strong></td>
-      <td>${escapeHtml(formatCpf(stu.cpf))}</td>
-      <td>${escapeHtml(getStudentStatusLabel(stu))}</td>
     </tr>`;
   }).join("");
 }
 
-$("call-number-class")?.addEventListener("change", () => {
-  renderCallNumberSheet();
-});
+$("call-number-class")?.addEventListener("change", renderCallNumberSheet);
 
-$("auto-order-call-numbers-btn")?.addEventListener("click", () => {
-  if (!canManageCallNumbers()) {
-    notice("Apenas Professor, Gestor escolar ou Secretário escolar podem ordenar a chamada.", true);
-    return;
-  }
+$("auto-order-call-numbers")?.addEventListener("click", () => {
+  if (!canManageClassDropdown()) return;
   const classId = $("call-number-class")?.value || "";
-  const cls = getScopedClasses().find(c => c.id === classId);
-  if (!cls) {
-    notice("Selecione uma turma primeiro.", true);
+  if (!classId) {
+    notice("Selecione uma turma para ordenar a chamada.", true);
     return;
   }
-
-  const alphabetical = getStudentsForClass(cls.id).sort((a, b) =>
-    String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR")
-  );
+  const students = getClassEnrolledStudentsList(classId);
   const nextMap = {};
-  alphabetical.forEach((stu, i) => {
-    nextMap[stu.id] = i + 1;
+  students.forEach((stu, idx) => {
+    nextMap[stu.id] = idx + 1;
   });
-  cachedCallNumbers = {
-    ...cachedCallNumbers,
-    [cls.id]: nextMap
-  };
+  cachedCallNumbers = { ...cachedCallNumbers, [classId]: nextMap };
   saveLocalJson(getScopedStorageKey(CALL_NUMBERS_STORAGE_KEY), cachedCallNumbers);
   renderCallNumberSheet();
-  notice(`Numeração de 1 a ${alphabetical.length} gerada em ordem alfabética. Clique em "Salvar Números de Chamada" para confirmar.`);
+  notice("Números de chamada ordenados de 1 a " + students.length + " em ordem alfabética.");
 });
 
-$("save-call-numbers-btn")?.addEventListener("click", () => {
-  if (!canManageCallNumbers()) {
-    notice("Apenas Professor, Gestor escolar ou Secretário escolar podem salvar números de chamada.", true);
+$("save-call-numbers")?.addEventListener("click", () => {
+  if (!canManageClassDropdown()) {
+    notice("Seu perfil não tem permissão para alterar números de chamada.", true);
     return;
   }
   const classId = $("call-number-class")?.value || "";
-  const cls = getScopedClasses().find(c => c.id === classId);
-  if (!cls) {
+  if (!classId) {
     notice("Selecione uma turma antes de salvar os números de chamada.", true);
     return;
   }
@@ -6210,24 +6122,60 @@ $("save-call-numbers-btn")?.addEventListener("click", () => {
   const inputs = Array.from(document.querySelectorAll("#call-number-body [data-call-student]"));
   if (!inputs.length) return;
 
-  const updatedMap = {};
-  for (let i = 0; i < inputs.length; i++) {
-    const inp = inputs[i];
+  const nextMap = { ...(cachedCallNumbers[classId] || {}) };
+  for (const inp of inputs) {
     const studentId = inp.dataset.callStudent;
-    const parsed = Number(String(inp.value || "").trim());
-    if (!Number.isInteger(parsed) || parsed < 1) {
-      notice(`Número de chamada inválido ("${inp.value}"): informe um número inteiro a partir de 1.`, true);
-      inp.focus();
+    const val = Number(inp.value);
+    if (!Number.isInteger(val) || val < 1 || val > 999) {
+      notice("Informe números de chamada inteiros válidos entre 1 e 999.", true);
       return;
     }
-    updatedMap[studentId] = parsed;
+    nextMap[studentId] = val;
   }
 
-  cachedCallNumbers = {
-    ...cachedCallNumbers,
-    [cls.id]: updatedMap
-  };
+  cachedCallNumbers = { ...cachedCallNumbers, [classId]: nextMap };
   saveLocalJson(getScopedStorageKey(CALL_NUMBERS_STORAGE_KEY), cachedCallNumbers);
   renderCallNumberSheet();
-  notice(`Números de chamada salvos para a turma "${cls.name}".`);
+  notice("Números de chamada salvos com sucesso para a turma.");
 });
+
+function resetAppStateOnSignOut() {
+  activeFocusedClassId = null;
+  activeFocusedClassTab = "inicio";
+  $("isolated-class-view")?.classList.add("hidden");
+  document.querySelector(".sidebar")?.classList.remove("hidden");
+  document.querySelector(".topbar")?.classList.remove("hidden");
+
+  currentProfile = null;
+  currentAuthEmail = "";
+  selectedSchoolId = "";
+  cachedSchools = [];
+  cachedStudents = [];
+  cachedClasses = [];
+  cachedEnrollments = [];
+  cachedProfiles = [];
+  cachedLessons = [];
+  cachedCityLicenses = [];
+  cachedStudentTransfers = [];
+  cachedCurriculumMigrations = [];
+  parsedCurriculumUploadRows = [];
+  selectedCurriculumTargetSchoolIds.clear();
+  attendanceRows = [];
+  activeLessonDetailSchoolId = null;
+  activeCensusModuleKey = null;
+  activeDraftSchoolModuleKey = null;
+  cachedGrades = [];
+  cachedCallNumbers = {};
+
+  setSidebarStudentDropdownOpen(false);
+  $("edit-student-box")?.classList.add("hidden");
+  $("school-census-module-editor")?.classList.add("hidden");
+  $("census-module-editor")?.classList.add("hidden");
+  $("sec-lessons-school-detail")?.classList.add("hidden");
+  $("curriculum-upload-preview-box")?.classList.add("hidden");
+  $("notice")?.classList.add("hidden");
+
+  $("app-view")?.classList.add("hidden");
+  $("login-view")?.classList.remove("hidden");
+  if ($("login-error")) $("login-error").textContent = "";
+}
