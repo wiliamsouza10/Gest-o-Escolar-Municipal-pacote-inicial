@@ -5776,23 +5776,8 @@ $("history-print-btn")?.addEventListener("click", () => {
   printHtmlDocument(`Histórico Escolar - ${student.full_name}`, buildStudentHistoryHtml(student));
 });
 
-// --- INTEGRAÇÃO COM NAVEGAÇÃO E INICIALIZAÇÃO DO DROPDOWN DE TURMA ---
-const _origShowApp = showApp;
-showApp = function(profile, user) {
-  _origShowApp(profile, user);
-  hydrateExtendedCaches();
-  setSidebarClassDropdownOpen(false);
-};
-
-const _origGo = go;
-go = function(page) {
-  if (CLASS_MENU_PAGES.has(page) && !canManageClassDropdown()) {
-    notice("As opções do menu Turma estão disponíveis apenas para Gestor escolar e Secretário escolar vinculados a uma unidade.", true);
-    page = isSecretaria() ? "turmas" : "inicio";
-  }
-
-  _origGo(page);
-
+// --- INTEGRAÇÃO COM NAVEGAÇÃO E ESTADO ---
+function applyExtendedPageView(page) {
   const isClassSubPage = CLASS_MENU_PAGES.has(page);
   $("sidebar-turma-toggle")?.classList.toggle("active", isClassSubPage);
   if (isClassSubPage) {
@@ -5802,13 +5787,19 @@ go = function(page) {
     sub.classList.toggle("active", sub.dataset.page === page);
   });
 
-  $("page-title").textContent = ({
+  const titles = {
     "atualizar-ficha-servidor": "Turma · Atualizar Ficha do Servidor",
     "informar-nota-turma": "Turma · Informar Nota por Turma",
     "alocar-estudante-turma": "Turma · Alocar Estudante em Turma",
     "remanejar-estudantes-turmas": "Turma · Remanejar Estudantes entre Turmas",
-    "gerenciar-numero-chamada": "Turma · Gerenciar Número de Chamada"
-  })[page] || $("page-title").textContent;
+    "gerenciar-numero-chamada": "Turma · Gerenciar Número de Chamada",
+    "emitir-boletim-individual": "Aluno · Emitir Boletim Individual",
+    "emitir-boletim-turma": "Aluno · Emitir Boletim por Turma",
+    "emitir-historico-escolar": "Aluno · Emitir Histórico Escolar"
+  };
+  if (titles[page] && $("page-title")) {
+    $("page-title").textContent = titles[page];
+  }
 
   if (page === "atualizar-ficha-servidor" && canManageClassDropdown()) {
     renderStaffSearchResults();
@@ -5836,7 +5827,7 @@ go = function(page) {
   if (page === "emitir-historico-escolar" && canManageStudentDropdown()) {
     renderSchoolHistoryTab();
   }
-};
+}
 
 $("sidebar-turma-toggle")?.addEventListener("click", e => {
   e.stopPropagation();
@@ -5844,3 +5835,36 @@ $("sidebar-turma-toggle")?.addEventListener("click", e => {
   const isOpen = $("sidebar-turma-dropdown")?.classList.contains("open");
   setSidebarClassDropdownOpen(!isOpen);
 });
+
+const _origHydrateUserScopedCache = hydrateUserScopedCache;
+hydrateUserScopedCache = function () {
+  _origHydrateUserScopedCache();
+  hydrateExtendedCaches();
+};
+
+const _origResetAppStateOnSignOut = resetAppStateOnSignOut;
+resetAppStateOnSignOut = function () {
+  cachedGrades = [];
+  cachedCallNumbers = {};
+  cachedStaffUpdates = {};
+  selectedReallocateStudentIds.clear();
+  setSidebarClassDropdownOpen(false);
+  $("staff-edit-box")?.classList.add("hidden");
+  _origResetAppStateOnSignOut();
+};
+
+const _origGo = go;
+go = function (page) {
+  if (CLASS_MENU_PAGES.has(page) && !canManageClassDropdown()) {
+    notice("As opções do menu Turma estão disponíveis apenas para Gestor escolar e Secretário escolar vinculados a uma unidade.", true);
+    page = "inicio";
+  }
+  if (EXTENDED_STUDENT_PAGES.has(page) && !canManageStudentDropdown()) {
+    notice("A emissão de boletins e histórico está disponível apenas para Gestor escolar e Secretário escolar.", true);
+    page = "inicio";
+  }
+  _origGo(page);
+  const currentActivePage = [...document.querySelectorAll(".page")]
+    .find(p => !p.classList.contains("hidden"))?.id?.replace(/^page-/, "") || page;
+  applyExtendedPageView(currentActivePage);
+};
