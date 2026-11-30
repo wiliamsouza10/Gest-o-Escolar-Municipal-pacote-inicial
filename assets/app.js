@@ -918,7 +918,7 @@ $("login-form")?.addEventListener("submit", async e => {
 });
 
 async function loadProfile(user) {
-  if (!supabase || !user) return;
+  if (!supabase || !user || isSigningOut) return;
   try {
     const emailLower = String(user?.email || "").trim().toLowerCase();
     const { data, error } = await supabase
@@ -926,6 +926,8 @@ async function loadProfile(user) {
       .select("*")
       .eq("id", user.id)
       .maybeSingle();
+
+    if (isSigningOut) return;
 
     if (error && !isOwnerEmail(emailLower)) {
       console.error("Erro ao consultar profiles:", formatSupabaseError(error), error);
@@ -954,6 +956,8 @@ async function loadProfile(user) {
     }
 
     const releaseCheck = await validateMunicipalityReleaseForProfile(data, emailLower);
+    if (isSigningOut) return;
+
     if (!releaseCheck.ok) {
       await supabase.auth.signOut({ scope: "local" }).catch(() => {});
       resetAppStateOnSignOut();
@@ -963,8 +967,10 @@ async function loadProfile(user) {
 
     showApp(data, user);
   } catch (err) {
-    console.error("Falha inesperada em loadProfile:", formatSupabaseError(err), err);
-    $("login-error").textContent = "Erro inesperado ao carregar o perfil institucional.";
+    if (!isSigningOut) {
+      console.error("Falha inesperada em loadProfile:", formatSupabaseError(err), err);
+      $("login-error").textContent = "Erro inesperado ao carregar o perfil institucional.";
+    }
   }
 }
 
@@ -988,9 +994,9 @@ if (supabase) {
       }
       return;
     }
-    if (event === "TOKEN_REFRESHED" && session?.user && currentProfile && session.user.id === currentProfile.id) {
+    if (event === "TOKEN_REFRESHED" && !isSigningOut && session?.user && currentProfile && session.user.id === currentProfile.id) {
       const check = await validateMunicipalityReleaseForProfile(currentProfile, session.user.email);
-      if (!check.ok) {
+      if (!check.ok && !isSigningOut) {
         await supabase.auth.signOut({ scope: "local" }).catch(() => {});
         resetAppStateOnSignOut();
         notice(check.message, true);
@@ -999,15 +1005,18 @@ if (supabase) {
   });
 
   supabase.auth.getSession().then(async ({ data, error }) => {
+    if (isSigningOut) return;
     if (error) {
       await supabase.auth.signOut({ scope: "local" }).catch(() => {});
       return;
     }
-    if (data?.session?.user) {
+    if (!isSigningOut && data?.session?.user) {
       await loadProfile(data.session.user);
     }
   }).catch(async () => {
-    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    if (!isSigningOut) {
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    }
   });
 }
 
@@ -2135,7 +2144,7 @@ $("class-school")?.addEventListener("change", () => {
 });
 
 async function loadAll() {
-  if (!currentProfile || !supabase) return;
+  if (!currentProfile || !supabase || isSigningOut) return;
 
   if (isProprietario()) {
     await loadCityLicenses();
@@ -2143,6 +2152,8 @@ async function loadAll() {
   }
 
   const releaseCheck = await validateMunicipalityReleaseForProfile(currentProfile, currentAuthEmail);
+  if (isSigningOut) return;
+
   if (!releaseCheck.ok) {
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
     resetAppStateOnSignOut();
@@ -2172,6 +2183,8 @@ async function loadAll() {
     }
 
     const [schools, students, classes, enrollments, secretariaLessons = []] = await Promise.all(queries);
+    if (isSigningOut) return;
+
     cachedSchools = schools;
     cachedStudents = students;
     cachedClasses = classes;
@@ -2208,10 +2221,47 @@ async function loadAll() {
       }
     }
 
+    try {
+      const { data: remoteGrades, error: gradesErr } = await supabase
+        .from("student_grades")
+        .select("*")
+        .limit(1000);
+      if (!gradesErr && Array.isArray(remoteGrades) && remoteGrades.length) {
+        const localGrades = loadLocalJson(getScopedStorageKey(GRADES_STORAGE_KEY), []);
+        const byKey = new Map(
+          localGrades.map(g => [`${g.class_id}|${g.student_id}|${String(g.subject || "").toLowerCase()}|${g.period}`, g])
+        );
+        for (const rg of remoteGrades) {
+          const key = `${rg.class_id}|${rg.student_id}|${String(rg.subject || "").toLowerCase()}|${rg.period}`;
+          byKey.set(key, {
+            id: rg.id || `grade-${key}`,
+            class_id: rg.class_id,
+            student_id: rg.student_id,
+            subject: rg.subject,
+            period: rg.period,
+            score: rg.score,
+            updated_at: rg.updated_at || new Date().toISOString()
+          });
+        }
+        cachedGrades = Array.from(byKey.values());
+        saveLocalJson(getScopedStorageKey(GRADES_STORAGE_KEY), cachedGrades);
+      }
+    } catch {
+      // Tabela opcional; mantém cache local sem ruído
+    }
+
     updateSecretariaSchoolDatalist();
     await loadProfiles();
+    if (isSigningOut) return;
     applySchoolScope();
+    if (canManageClassDropdown()) {
+      fillSelect("class-grades-class", getScopedClasses(), c => formatClassLabel(c), "Selecione a turma");
+      renderClassGradesSheet();
+      fillSelect("call-number-class", getScopedClasses(), c => formatClassLabel(c), "Selecione a turma");
+      renderCallNumberSheet();
+    }
   } catch (e) {
+    if (isSigningOut) return;
     const detail = formatSupabaseError(e);
     console.error("Erro em loadAll:", detail, e);
     if (isAuth401Error(e)) {
@@ -5677,13 +5727,13 @@ hydrateUserScopedCache = function extendedHydrateUserScopedCache() {
 
 const _origReset = resetAppStateOnSignOut;
 resetAppStateOnSignOut = function extendedResetAppStateOnSignOut() {
-  _origReset();
   cachedGrades = [];
   cachedCallNumbers = {};
   cachedStaffUpdates = {};
   selectedReallocateStudentIds.clear();
   setSidebarClassDropdownOpen(false);
   $("staff-edit-box")?.classList.add("hidden");
+  _origReset();
 };
 
 const today = getTodayIso();
