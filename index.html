@@ -7,6 +7,25 @@
   <link rel="stylesheet" href="assets/styles.css">
   <style>
     /* Garante o layout idêntico à referência mesmo se houver cache do CSS externo */
+        html.auth-logged-out,
+    body.auth-logged-out {
+      overflow-x: hidden;
+      overflow-y: hidden;
+      height: 100%;
+    }
+
+    #login-view.hidden,
+    #login-view[aria-hidden="true"],
+    #app-view.hidden,
+    #app-view[aria-hidden="true"] {
+      display: none !important;
+      visibility: hidden !important;
+      height: 0 !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
+      pointer-events: none !important;
+    }
+
     #login-view.login-wrap {
       min-height: 100vh !important;
       width: 100% !important;
@@ -375,9 +394,9 @@
     }
   </style>
 </head>
-<body>
+<body class="auth-logged-out">
   <!-- TELA DE LOGIN -->
-  <section id="login-view" class="login-wrap">
+  <section id="login-view" class="login-wrap" aria-hidden="false">
     <div class="login-container">
       <!-- LADO ESQUERDO: ÁREA DA IMAGEM / ILUSTRAÇÃO -->
       <div class="login-left-panel">
@@ -474,7 +493,7 @@
   </section>
 
   <!-- APLICAÇÃO PRINCIPAL -->
-  <div id="app-view" class="app hidden">
+  <div id="app-view" class="app hidden" aria-hidden="true">
     <aside class="sidebar">
       <div class="side-brand">
         <div class="brand-mark small">GE</div>
