@@ -1338,3 +1338,58 @@ body.auth-logged-out {
     grid-template-columns: 1fr;
   }
 }
+
+/* --- AÇÕES INDIVIDUAIS E EDIÇÃO DE TURMAS --- */
+.turma-actions-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.turma-edit-btn {
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--login-navy);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.turma-edit-btn:hover {
+  background: #eef6fc;
+  border-color: #93c5fd;
+}
+
+.turma-open-btn {
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: var(--accent-green);
+  color: #ffffff;
+  transition: background 0.15s ease;
+}
+
+.turma-open-btn:hover {
+  background: #235631;
+}
+
+.turma-selected-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
