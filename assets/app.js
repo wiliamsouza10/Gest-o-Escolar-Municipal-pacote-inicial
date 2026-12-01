@@ -68,6 +68,7 @@ let selectedCurriculumTargetSchoolIds = new Set();
 let attendanceRows = [];
 let activeLessonDetailSchoolId = null;
 let isSigningOut = false;
+let activeEditingClassId = null;
 
 const CURRICULUM_STORAGE_KEY = "ge_matriz_curricular_v2";
 const CURRICULUM_MIGRATIONS_STORAGE_KEY = "ge_matriz_migracoes_v1";
@@ -82,6 +83,11 @@ const STUDENT_MENU_PAGES = new Set([
   "gerenciar-aluno",
   "transferencia-rede",
   "transferencia-externa"
+]);
+
+const TURMAS_MENU_PAGES = new Set([
+  "cadastrar-turma",
+  "gerenciar-turma"
 ]);
 
 function getTodayIso() {
@@ -586,24 +592,29 @@ function updateRoleLabel() {
   }
 }
 
+function setDropdownOpen(dropdownId, toggleId, submenuId, open) {
+  const shouldOpen = Boolean(open);
+  const wrapper = $(dropdownId);
+  const toggleBtn = $(toggleId);
+  const submenu = $(submenuId);
+  if (wrapper) {
+    wrapper.classList.toggle("open", shouldOpen);
+  }
+  if (submenu) {
+    submenu.classList.toggle("hidden", !shouldOpen);
+    submenu.style.display = shouldOpen ? "" : "none";
+  }
+  if (toggleBtn) {
+    toggleBtn.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+  }
+}
+
 function setSidebarStudentDropdownOpen(open) {
-  const wrapper = $("sidebar-aluno-dropdown");
-  const toggleBtn = $("sidebar-aluno-toggle");
-  const submenu = $("sidebar-aluno-submenu");
-  if (!wrapper || !toggleBtn || !submenu) return;
-  wrapper.classList.toggle("open", Boolean(open));
-  submenu.classList.toggle("hidden", !open);
-  toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  setDropdownOpen("sidebar-aluno-dropdown", "sidebar-aluno-toggle", "sidebar-aluno-submenu", open);
 }
 
 function setSidebarTurmasDropdownOpen(open) {
-  const wrapper = $("sidebar-turmas-dropdown");
-  const toggleBtn = $("sidebar-turmas-toggle");
-  const submenu = $("sidebar-turmas-submenu");
-  if (!wrapper || !toggleBtn || !submenu) return;
-  wrapper.classList.toggle("open", Boolean(open));
-  submenu.classList.toggle("hidden", !open);
-  toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  setDropdownOpen("sidebar-turmas-dropdown", "sidebar-turmas-toggle", "sidebar-turmas-submenu", open);
 }
 
 function setAuthViewVisibility(isAuthenticated) {
@@ -732,7 +743,7 @@ function showApp(profile, user) {
   $("avatar").textContent = (profile.full_name || formatCpf(profile.cpf) || user.email || "U").charAt(0).toUpperCase();
 
   document.querySelectorAll("[data-roles]").forEach(el => {
-    const roles = el.dataset.roles.split(",");
+    const roles = el.dataset.roles.split(",").map(r => r.trim()).filter(Boolean);
     el.classList.toggle("hidden", !roles.includes(currentProfile.role));
   });
 
@@ -766,7 +777,7 @@ function go(page) {
     page = isSecretaria() ? "alunos" : "inicio";
   }
 
-  if ((page === "matriculas" || page === "turmas" || page === "cadastrar-turma" || page === "gerenciar-turma") && !canManageClassesAndEnrollments()) {
+  if ((page === "matriculas" || page === "turmas" || TURMAS_MENU_PAGES.has(page)) && !canManageClassesAndEnrollments()) {
     notice("Matrículas e Turmas estão disponíveis apenas para Gestor escolar e Secretário escolar vinculados a uma unidade escolar.", true);
     page = "inicio";
   }
@@ -790,19 +801,15 @@ function go(page) {
 
   const isStudentSubPage = STUDENT_MENU_PAGES.has(page);
   $("sidebar-aluno-toggle")?.classList.toggle("active", isStudentSubPage);
-  if (isStudentSubPage) {
-    setSidebarStudentDropdownOpen(true);
-  }
-  document.querySelectorAll("#sidebar-aluno-submenu .sidebar-subitem[data-page]").forEach(sub => {
+  setSidebarStudentDropdownOpen(isStudentSubPage);
+  document.querySelectorAll("#sidebar-aluno-submenu .sidebar-subitem[data-page], #sidebar-aluno-submenu [data-page]").forEach(sub => {
     sub.classList.toggle("active", sub.dataset.page === page);
   });
 
-  const isTurmasSubPage = page === "cadastrar-turma" || page === "gerenciar-turma";
+  const isTurmasSubPage = TURMAS_MENU_PAGES.has(page);
   $("sidebar-turmas-toggle")?.classList.toggle("active", isTurmasSubPage);
-  if (isTurmasSubPage) {
-    setSidebarTurmasDropdownOpen(true);
-  }
-  document.querySelectorAll("#sidebar-turmas-submenu .sidebar-subitem[data-page]").forEach(sub => {
+  setSidebarTurmasDropdownOpen(isTurmasSubPage);
+  document.querySelectorAll("#sidebar-turmas-submenu .sidebar-subitem[data-page], #sidebar-turmas-submenu [data-page]").forEach(sub => {
     sub.classList.toggle("active", sub.dataset.page === page);
   });
 
@@ -832,11 +839,7 @@ function go(page) {
   if (page === "gerenciar-aluno" && canManageStudentDropdown()) {
     renderManageStudents();
   }
-  if (page === "transferencia-rede" && canManageStudentDropdown()) {
-    fillTransferSelects();
-    renderStudentTransfers();
-  }
-  if (page === "transferencia-externa" && canManageStudentDropdown()) {
+  if ((page === "transferencia-rede" || page === "transferencia-externa") && canManageStudentDropdown()) {
     fillTransferSelects();
     renderStudentTransfers();
   }
@@ -868,33 +871,59 @@ function go(page) {
   }
 }
 
-document.querySelectorAll(".nav-item[data-page]").forEach(b => {
-  b.addEventListener("click", () => {
-    go(b.dataset.page);
-  });
-});
-
-$("sidebar-aluno-toggle")?.addEventListener("click", e => {
+function handleDropdownToggleClick(e, dropdownId, toggleId, submenuId, canOpenFn, deniedMessage) {
+  e.preventDefault();
   e.stopPropagation();
-  if (!canManageStudentDropdown()) return;
-  const isOpen = $("sidebar-aluno-dropdown")?.classList.contains("open");
-  setSidebarStudentDropdownOpen(!isOpen);
-});
+  if (!canOpenFn()) {
+    if (deniedMessage) notice(deniedMessage, true);
+    return;
+  }
+  const wrapper = $(dropdownId);
+  const submenu = $(submenuId);
+  const isCurrentlyOpen = Boolean(
+    wrapper?.classList.contains("open") ||
+    (submenu && !submenu.classList.contains("hidden") && submenu.style.display !== "none")
+  );
+  setDropdownOpen(dropdownId, toggleId, submenuId, !isCurrentlyOpen);
+}
 
-$("sidebar-turmas-toggle")?.addEventListener("click", e => {
-  e.stopPropagation();
-  if (!canManageClassesAndEnrollments()) return;
-  const isOpen = $("sidebar-turmas-dropdown")?.classList.contains("open");
-  setSidebarTurmasDropdownOpen(!isOpen);
-});
+// Delegação de eventos no documento para garantir que cliques em itens de menu, dropdowns e botões funcionem sem falhas
+document.addEventListener("click", e => {
+  const alunoToggle = e.target.closest("#sidebar-aluno-toggle");
+  if (alunoToggle) {
+    handleDropdownToggleClick(
+      e,
+      "sidebar-aluno-dropdown",
+      "sidebar-aluno-toggle",
+      "sidebar-aluno-submenu",
+      canManageStudentDropdown,
+      "As opções do menu Aluno estão disponíveis apenas para Gestor escolar e Secretário escolar."
+    );
+    return;
+  }
 
-document.querySelectorAll(".sidebar-subitem[data-page]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    go(btn.dataset.page);
-  });
-});
+  const turmasToggle = e.target.closest("#sidebar-turmas-toggle");
+  if (turmasToggle) {
+    handleDropdownToggleClick(
+      e,
+      "sidebar-turmas-dropdown",
+      "sidebar-turmas-toggle",
+      "sidebar-turmas-submenu",
+      canManageClassesAndEnrollments,
+      "As opções do menu Turmas estão disponíveis apenas para Gestor escolar e Secretário escolar vinculados a uma unidade escolar."
+    );
+    return;
+  }
 
-document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => go(b.dataset.goto)));
+  const navTrigger = e.target.closest(".nav-item[data-page], .sidebar-subitem[data-page], [data-page][role='menuitem'], [data-goto]");
+  if (navTrigger) {
+    const targetPage = navTrigger.dataset.page || navTrigger.dataset.goto;
+    if (targetPage) {
+      e.preventDefault();
+      go(targetPage);
+    }
+  }
+});
 
 async function requireConfig() {
   if (!configured || !supabase) {
@@ -1605,36 +1634,6 @@ function getActiveStudentCountForClass(classId) {
       .map(e => e.student_id)
   );
   return activeStudentIds.size;
-}
-
-function getEnrolledStudentsForClass(classId) {
-  if (!classId) return [];
-  const studentById = new Map(cachedStudents.map(s => [s.id, s]));
-  const seenStudentIds = new Set();
-  const list = [];
-
-  for (const en of cachedEnrollments) {
-    if (en.class_id !== classId || en.status === "cancelada") continue;
-    const stu = en.students || studentById.get(en.student_id);
-    if (!stu) continue;
-    const key = stu.id || en.student_id;
-    if (key && seenStudentIds.has(key)) continue;
-    if (key) seenStudentIds.add(key);
-
-    list.push({
-      id: stu.id || en.student_id || "",
-      full_name: stu.full_name || "Estudante sem nome",
-      cpf: stu.cpf || "",
-      birth_date: stu.birth_date || "",
-      is_pcd: isPcdStudent(stu),
-      guardian_name: stu.guardian_name || "",
-      guardian_phone: stu.guardian_phone || "",
-      enrollment_status: en.status || "ativa",
-      school_year: en.school_year || ""
-    });
-  }
-
-  return list.sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR"));
 }
 
 function computeSecretariaGeneralReport() {
@@ -3007,8 +3006,6 @@ $("external-transfer-form")?.addEventListener("submit", async e => {
 });
 
 // --- TURMAS: CADASTRO E GERENCIAMENTO (EDIÇÃO DE TURMA CADASTRADA) ---
-let activeEditingClassId = null;
-
 function formatSchedule(startTime, endTime) {
   if (startTime && endTime) return `${startTime.slice(0, 5)} - ${endTime.slice(0, 5)}`;
   if (startTime) return `${startTime.slice(0, 5)} - —`;
