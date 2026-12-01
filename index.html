@@ -5,59 +5,495 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gestão Escolar Municipal</title>
   <link rel="stylesheet" href="assets/styles.css">
+  <style>
+    /* Garante o layout idêntico à referência mesmo se houver cache do CSS externo */
+        html.auth-logged-out,
+    body.auth-logged-out {
+      overflow-x: hidden;
+      overflow-y: hidden;
+      height: 100%;
+    }
+
+    #login-view.hidden,
+    #login-view[aria-hidden="true"],
+    #app-view.hidden,
+    #app-view[aria-hidden="true"] {
+      display: none !important;
+      visibility: hidden !important;
+      height: 0 !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
+      pointer-events: none !important;
+    }
+
+    #login-view.login-wrap {
+      min-height: 100vh !important;
+      width: 100% !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 24px !important;
+      position: relative !important;
+      overflow: hidden !important;
+      background-color: #1589d8 !important;
+      background-image:
+        radial-gradient(circle at 20% 25%, rgba(255, 255, 255, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(0, 55, 110, 0.16) 0%, transparent 50%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.12' stroke-width='1.5'%3E%3Crect x='18' y='20' width='26' height='32' rx='3'/%3E%3Cline x1='24' y1='28' x2='38' y2='28'/%3E%3Cline x1='24' y1='35' x2='38' y2='35'/%3E%3Ccircle cx='115' cy='34' r='14'/%3E%3Cpath d='M101 34h28M115 20v28'/%3E%3Cpolygon points='70,85 88,76 106,85 88,94'/%3E%3Cpath d='M76 89v10c0 4 24 4 24 0V89'/%3E%3Cpath d='M28 125l18-18 6 6-18 18-8 2z'/%3E%3Crect x='118' y='112' width='36' height='24' rx='3'/%3E%3Cpath d='M112 136h48'/%3E%3Ccircle cx='65' cy='148' r='10'/%3E%3Cpath d='M65 133v4M65 159v4M50 148h4M76 148h4'/%3E%3C/g%3E%3C/svg%3E") !important;
+      background-repeat: repeat !important;
+      background-size: auto, auto, 180px 180px !important;
+      box-sizing: border-box !important;
+    }
+
+    #login-view .login-container {
+      width: 100% !important;
+      max-width: 1140px !important;
+      min-height: 580px !important;
+      display: grid !important;
+      grid-template-columns: 1fr 1fr !important;
+      align-items: center !important;
+      gap: 32px !important;
+      margin: 0 auto !important;
+    }
+
+    #login-view .login-left-panel {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    #login-view .login-student-showcase {
+      width: 100% !important;
+      max-width: 440px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+    }
+
+    #login-view .login-student-photo {
+      width: 100% !important;
+      max-height: 560px !important;
+      object-fit: contain !important;
+      display: block !important;
+      filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.22)) !important;
+    }
+
+    #login-view .login-student-fallback {
+      width: 100% !important;
+      max-width: 380px !important;
+      padding: 40px 28px !important;
+      border-radius: 20px !important;
+      background: rgba(255, 255, 255, 0.14) !important;
+      border: 1px solid rgba(255, 255, 255, 0.28) !important;
+      backdrop-filter: blur(6px) !important;
+      color: #ffffff !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      text-align: center !important;
+      gap: 14px !important;
+      box-shadow: 0 16px 36px rgba(0, 45, 90, 0.18) !important;
+    }
+
+    #login-view .student-badge-circle {
+      width: 84px !important;
+      height: 84px !important;
+      border-radius: 50% !important;
+      background: #facc15 !important;
+      color: #1e293b !important;
+      font-size: 2.4rem !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18) !important;
+    }
+
+    #login-view .student-badge-title {
+      margin: 0 !important;
+      font-size: 1.35rem !important;
+      font-weight: 800 !important;
+      color: #ffffff !important;
+    }
+
+    #login-view .student-badge-sub {
+      margin: 0 !important;
+      font-size: 0.92rem !important;
+      line-height: 1.45 !important;
+      color: rgba(255, 255, 255, 0.92) !important;
+    }
+
+    #login-view .login-right-panel {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 18px !important;
+      width: 100% !important;
+    }
+
+    #login-view .login-top-brand {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 14px !important;
+      color: #ffffff !important;
+    }
+
+    #login-view .login-top-brand-text {
+      display: flex !important;
+      flex-direction: column !important;
+      text-align: right !important;
+      font-size: 0.78rem !important;
+      line-height: 1.25 !important;
+      font-weight: 500 !important;
+      color: rgba(255, 255, 255, 0.95) !important;
+    }
+
+    #login-view .login-top-bubble {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 10px !important;
+    }
+
+    #login-view .bubble-icon {
+      width: 64px !important;
+      height: 54px !important;
+      border-radius: 50% !important;
+      background: #ffffff !important;
+      border: 3px solid #ffffff !important;
+      box-shadow: 0 0 0 3px #1589d8, 0 0 0 5px rgba(255, 255, 255, 0.85) !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 5px !important;
+      position: relative !important;
+    }
+
+    #login-view .bubble-icon::after {
+      content: "" !important;
+      position: absolute !important;
+      bottom: -6px !important;
+      left: 12px !important;
+      width: 12px !important;
+      height: 12px !important;
+      background: #ffffff !important;
+      transform: rotate(25deg) !important;
+      border-bottom-left-radius: 3px !important;
+    }
+
+    #login-view .bubble-icon .dot {
+      width: 9px !important;
+      height: 9px !important;
+      border-radius: 50% !important;
+      display: inline-block !important;
+    }
+
+    #login-view .bubble-icon .dot-pink { background: #e11d48 !important; }
+    #login-view .bubble-icon .dot-orange { background: #f59e0b !important; }
+    #login-view .bubble-icon .dot-blue { background: #0284c7 !important; }
+
+    #login-view .bubble-title {
+      display: flex !important;
+      flex-direction: column !important;
+      line-height: 0.95 !important;
+      color: #ffffff !important;
+    }
+
+    #login-view .bubble-title strong,
+    #login-view .bubble-title span {
+      font-size: 1.55rem !important;
+      font-weight: 800 !important;
+      letter-spacing: -0.02em !important;
+      color: #ffffff !important;
+    }
+
+    #login-view .login-card {
+      width: 100% !important;
+      max-width: 440px !important;
+      background: #eaedf0 !important;
+      border-radius: 12px !important;
+      padding: 28px 34px 32px !important;
+      box-shadow: 0 12px 30px rgba(0, 35, 75, 0.25) !important;
+      border: 1px solid rgba(255, 255, 255, 0.65) !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 18px !important;
+    }
+
+    #login-view .login-card-logos {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 12px !important;
+      padding-bottom: 4px !important;
+    }
+
+    #login-view .login-org-text {
+      display: flex !important;
+      flex-direction: column !important;
+      text-align: right !important;
+      line-height: 1.15 !important;
+      color: #1f2937 !important;
+    }
+
+    #login-view .login-org-text span {
+      font-size: 0.68rem !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.04em !important;
+    }
+
+    #login-view .login-org-text strong {
+      font-size: 0.85rem !important;
+      font-weight: 800 !important;
+    }
+
+    #login-view .login-org-divider {
+      width: 1px !important;
+      height: 28px !important;
+      background: #cbd5e1 !important;
+    }
+
+    #login-view .login-org-city {
+      display: flex !important;
+      flex-direction: column !important;
+      line-height: 1.15 !important;
+      color: #111827 !important;
+    }
+
+    #login-view .login-org-city strong {
+      font-size: 0.92rem !important;
+      font-weight: 900 !important;
+      letter-spacing: 0.02em !important;
+    }
+
+    #login-view .login-org-city span {
+      font-size: 0.56rem !important;
+      font-weight: 600 !important;
+      color: #4b5563 !important;
+      letter-spacing: 0.03em !important;
+    }
+
+    #login-view .login-card-emblem {
+      width: 42px !important;
+      height: 46px !important;
+      border-radius: 8px 8px 18px 18px !important;
+      background: linear-gradient(135deg, #1d4ed8 0%, #0e3a75 100%) !important;
+      color: #facc15 !important;
+      border: 2px solid #facc15 !important;
+      font-weight: 900 !important;
+      font-size: 0.95rem !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      flex-shrink: 0 !important;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14) !important;
+    }
+
+    #login-view .login-card-headings {
+      text-align: center !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 8px !important;
+    }
+
+    #login-view .login-card-headings h1 {
+      margin: 0 !important;
+      font-size: 1.25rem !important;
+      font-weight: 700 !important;
+      color: #0e3a75 !important;
+    }
+
+    #login-view .login-card-headings h2 {
+      margin: 0 !important;
+      font-size: 1.15rem !important;
+      font-weight: 700 !important;
+      color: #0e3a75 !important;
+    }
+
+    #login-view .login-form-fields {
+      width: 100% !important;
+      max-width: 310px !important;
+      margin: 0 auto !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 12px !important;
+    }
+
+    #login-view .login-form-fields label {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 5px !important;
+      font-size: 0.9rem !important;
+      font-weight: 500 !important;
+      color: #0e3a75 !important;
+      text-align: left !important;
+    }
+
+    #login-view .login-form-fields input {
+      width: 100% !important;
+      height: 38px !important;
+      padding: 8px 12px !important;
+      border: 1px solid #cbd5e1 !important;
+      border-radius: 3px !important;
+      background: #ffffff !important;
+      color: #1e293b !important;
+      font-size: 0.88rem !important;
+      box-sizing: border-box !important;
+    }
+
+    #login-view .login-form-fields input:focus {
+      outline: none !important;
+      border-color: #1589d8 !important;
+      box-shadow: 0 0 0 3px rgba(21, 137, 216, 0.18) !important;
+    }
+
+    #login-view .login-links {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 6px !important;
+      margin-top: 2px !important;
+      text-align: left !important;
+    }
+
+    #login-view .login-links a {
+      font-size: 0.78rem !important;
+      color: #1c4e9c !important;
+      text-decoration: underline !important;
+      width: fit-content !important;
+    }
+
+    #login-view .login-submit-btn {
+      margin-top: 8px !important;
+      width: 100% !important;
+      height: 40px !important;
+      border: none !important;
+      border-radius: 4px !important;
+      background: #4fb045 !important;
+      color: #ffffff !important;
+      font-size: 0.92rem !important;
+      font-weight: 600 !important;
+      cursor: pointer !important;
+    }
+
+    #login-view .login-submit-btn:hover {
+      background: #429839 !important;
+    }
+
+    @media (max-width: 900px) {
+      #login-view .login-container {
+        grid-template-columns: 1fr !important;
+        min-height: auto !important;
+      }
+      #login-view .login-left-panel {
+        display: none !important;
+      }
+    }
+  </style>
 </head>
-<body>
+<body class="auth-logged-out">
   <!-- TELA DE LOGIN -->
-  <section id="login-view" class="login-wrap">
-    <div class="login-stage">
-      <div class="login-visual">
-        <div class="login-hero-badge">
-          <div class="brand-mark">GE</div>
-          <div class="login-system-meta">
-            <strong>Gestão Escolar Municipal</strong>
-            <span>Plataforma integrada da rede de ensino</span>
+  <section id="login-view" class="login-wrap" aria-hidden="false">
+    <div class="login-container">
+      <!-- LADO ESQUERDO: ÁREA DA IMAGEM / ILUSTRAÇÃO -->
+      <div class="login-left-panel">
+        <div class="login-student-showcase">
+          <img
+            src="assets/estudante-login.png"
+            alt="Estudante acessando o Gestão Escolar"
+            class="login-student-photo"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          >
+          <div class="login-student-fallback" style="display: none;">
+            <div class="student-badge-circle">🎓</div>
+            <p class="student-badge-title">Gestão Escolar Digital</p>
+            <p class="student-badge-sub">Conectando escolas, gestores, professores e estudantes da rede municipal</p>
           </div>
         </div>
-        <div>
-          <p class="eyebrow light">Secretaria &amp; Unidades Escolares</p>
-          <h2 class="login-hero-title">Organização pedagógica, matrículas e Censo Escolar em um só lugar.</h2>
-          <p class="login-hero-copy">
-            Acesso controlado por perfil institucional e município licenciado.
-          </p>
-        </div>
-        <p class="tiny" style="color: rgba(255,255,255,0.75); margin: 0;">
-          Ambiente protegido · Autenticação institucional
-        </p>
       </div>
 
-      <div class="login-card">
-        <div class="login-card-header">
-          <div>
-            <p class="eyebrow">Acesso ao Sistema</p>
-            <h1>Entrar</h1>
-            <p class="login-card-subbrand">Use seu CPF e senha (ou e-mail institucional)</p>
+      <!-- LADO DIREITO: CABEÇALHO DO SISTEMA + CARD DE LOGIN CENTRALIZADO -->
+      <div class="login-right-panel">
+        <div class="login-top-brand">
+          <div class="login-top-brand-text">
+            <span>Sistema de</span>
+            <span>Gerenciamento Escolar</span>
+            <span>Rede Municipal</span>
           </div>
-          <div class="login-card-emblem">GE</div>
+          <div class="login-top-bubble">
+            <div class="bubble-icon">
+              <span class="dot dot-pink"></span>
+              <span class="dot dot-orange"></span>
+              <span class="dot dot-blue"></span>
+            </div>
+            <div class="bubble-title">
+              <strong>Gestão</strong>
+              <span>digital</span>
+            </div>
+          </div>
         </div>
 
-        <form id="login-form" class="form-grid" style="grid-template-columns: 1fr;">
-          <label>
-            CPF ou E-mail institucional
-            <input type="text" id="email" required placeholder="000.000.000-00 ou seu.email@educacao.gov.br" autocomplete="username">
-          </label>
-          <label>
-            Senha
-            <input type="password" id="password" required placeholder="••••••••" autocomplete="current-password">
-          </label>
-          <button type="submit" class="primary full">Entrar no sistema</button>
-        </form>
-        <p id="login-error" class="error"></p>
+        <div class="login-card">
+          <div class="login-card-logos">
+            <div class="login-org-text">
+              <span>SECRETARIA DA</span>
+              <strong>EDUCAÇÃO</strong>
+            </div>
+            <div class="login-org-divider"></div>
+            <div class="login-org-city">
+              <strong>REDE MUNICIPAL</strong>
+              <span>GOVERNO DO MUNICÍPIO</span>
+            </div>
+            <div class="login-card-emblem" title="Brasão / Identidade GE">GE</div>
+          </div>
+
+          <div class="login-card-headings">
+            <h1>Sistema de Gestão Escolar</h1>
+            <h2>SGE Municipal</h2>
+          </div>
+
+          <form id="login-form" class="login-form-fields">
+            <label for="email">
+              Usuário:
+              <input
+                type="text"
+                id="email"
+                required
+                placeholder="Usuário (CPF ou e-mail)"
+                autocomplete="username"
+              >
+            </label>
+
+            <label for="password">
+              Senha:
+              <input
+                type="password"
+                id="password"
+                required
+                placeholder="Senha"
+                autocomplete="current-password"
+              >
+            </label>
+
+            <div class="login-links">
+              <a href="#esqueceu-senha" id="forgot-password-link">Esqueceu sua senha?</a>
+              <a href="#primeiro-acesso" id="first-access-link">Primeiro acesso?</a>
+            </div>
+
+            <button type="submit" class="login-submit-btn">Entrar</button>
+          </form>
+
+          <p id="login-error" class="error"></p>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- APLICAÇÃO PRINCIPAL -->
-  <div id="app-view" class="app hidden">
+  <div id="app-view" class="app hidden" aria-hidden="true">
     <aside class="sidebar">
       <div class="side-brand">
         <div class="brand-mark small">GE</div>
@@ -405,7 +841,7 @@
         </div>
       </section>
 
-      <!-- PÁGINA: CADASTRO DE ALUNO (MENU SUSPENSO ALUNO -> CADASTRO DE ALUNO) -->
+      <!-- PÁGINA: CADASTRO DE ALUNO -->
       <section id="page-cadastro-aluno" class="page hidden">
         <div class="panel">
           <div class="panel-head">
@@ -443,7 +879,7 @@
         </div>
       </section>
 
-      <!-- PÁGINA: GERENCIAR ALUNO (MENU SUSPENSO ALUNO -> GERENCIAR ALUNO) -->
+      <!-- PÁGINA: GERENCIAR ALUNO -->
       <section id="page-gerenciar-aluno" class="page hidden">
         <div class="panel">
           <div class="panel-head">
@@ -508,7 +944,7 @@
         </div>
       </section>
 
-      <!-- PÁGINA: TRANSFERÊNCIA NA REDE (MENU SUSPENSO ALUNO -> TRANSFERÊNCIA NA REDE) -->
+      <!-- PÁGINA: TRANSFERÊNCIA NA REDE -->
       <section id="page-transferencia-rede" class="page hidden">
         <div class="panel">
           <div class="panel-head">
@@ -558,7 +994,7 @@
         </div>
       </section>
 
-      <!-- PÁGINA: TRANSFERÊNCIA EXTERNA (MENU SUSPENSO ALUNO -> TRANSFERÊNCIA EXTERNA) -->
+      <!-- PÁGINA: TRANSFERÊNCIA EXTERNA -->
       <section id="page-transferencia-externa" class="page hidden">
         <div class="panel">
           <div class="panel-head">
@@ -699,203 +1135,6 @@
         </div>
       </section>
 
-
-      <!-- PÁGINA: DETALHE DA TURMA (SECRETÁRIO ESCOLAR E GESTOR ESCOLAR) -->
-      <section id="page-detalhe-turma" class="page hidden">
-        <div class="panel" id="class-hub-header-panel">
-          <div class="panel-head">
-            <div>
-              <p class="eyebrow" id="class-hub-breadcrumb">Listar Turmas / Painel Turma</p>
-              <h3 id="class-hub-title">Turma</h3>
-              <p id="class-hub-subtitle" class="muted small"></p>
-            </div>
-            <div class="inline-controls">
-              <span id="class-hub-status-badge" class="secure">Aberta</span>
-              <button type="button" id="class-hub-back-btn" class="secondary small">Voltar para Turmas</button>
-            </div>
-          </div>
-
-          <div class="panel-sub" id="class-hub-disciplines-box">
-            <div class="panel-head">
-              <div>
-                <h4>Disciplinas &amp; Carga Horária</h4>
-                <p id="class-hub-disciplines-summary" class="muted small"></p>
-              </div>
-              <button type="button" id="class-hub-toggle-disciplines" class="secondary small">Expandir / Recolher</button>
-            </div>
-            <div id="class-hub-disciplines-content" class="table-wrap hidden">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Componente / Atividade</th>
-                    <th>Área</th>
-                    <th>Tipo</th>
-                    <th>CH Anual</th>
-                  </tr>
-                </thead>
-                <tbody id="class-hub-disciplines-body"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <div class="class-hub-layout" style="display:grid;grid-template-columns:250px minmax(0,1fr) 260px;gap:18px;align-items:start;">
-          <!-- COLUNA ESQUERDA: CONFIGURAÇÕES TURMA, ACOMPANHAMENTO E CONTROLE -->
-          <aside class="panel" style="gap:14px;">
-            <div>
-              <p class="eyebrow">Configurações Turma</p>
-              <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
-                <button type="button" class="secondary small" data-class-hub-action="inicio">Início</button>
-                <button type="button" class="secondary small" data-class-hub-action="censo">Censo</button>
-                <button type="button" class="secondary small" data-class-hub-action="gerenciar_alunos">Gerenciar Alunos</button>
-                <button type="button" class="secondary small" data-class-hub-action="gerenciar_professores">Gerenciar Professores</button>
-                <button type="button" class="secondary small" data-class-hub-action="gerenciar_monitores">Gerenciar Monitores</button>
-                <button type="button" class="secondary small" data-class-hub-action="sorteio">Sorteio Eletrônico</button>
-              </div>
-              <div id="class-hub-id-box" style="margin-top:10px;padding:10px;border-radius:8px;background:#e3f1dc;color:#255e1e;font-weight:700;text-align:center;">
-                ID. Turma: <span id="class-hub-code">—</span>
-              </div>
-            </div>
-
-            <div class="panel-sub">
-              <p class="eyebrow">Acompanhamento</p>
-              <div style="display:flex;flex-direction:column;gap:6px;">
-                <button type="button" class="secondary small" data-class-hub-action="diario">Registro Diário de Aulas</button>
-                <button type="button" class="secondary small" data-class-hub-action="justificativas_registradas">Justificativas Registradas</button>
-                <button type="button" class="secondary small" data-class-hub-action="justificar_ausencia">Justificar ausência</button>
-                <button type="button" class="secondary small" data-class-hub-action="pareceres">Pareceres</button>
-                <button type="button" class="secondary small" data-class-hub-action="boletins">Boletins</button>
-              </div>
-            </div>
-
-            <div class="panel-sub">
-              <p class="eyebrow">Controle</p>
-              <div style="display:flex;flex-direction:column;gap:6px;">
-                <button type="button" class="secondary small" data-class-hub-action="grade_horarios">Grade de Horários</button>
-                <button type="button" class="secondary small" data-class-hub-action="notas_alfa">Notas/Conceito ALFA.</button>
-              </div>
-            </div>
-          </aside>
-
-          <!-- COLUNA CENTRAL: ALERTAS E INFORMATIVOS + TABELA DE ALUNOS + SUB-PAINÉIS -->
-          <div style="display:flex;flex-direction:column;gap:18px;min-width:0;">
-            <div class="panel" style="padding:14px 18px;">
-              <p class="eyebrow">Alertas e Informativos</p>
-              <p id="class-hub-alert-text" class="small" style="margin:4px 0 0;">Mantenha os dados de sua turma atualizados.</p>
-            </div>
-
-            <div id="class-hub-tool-panel" class="panel hidden">
-              <div class="panel-head">
-                <div>
-                  <h4 id="class-hub-tool-title">Ferramenta da turma</h4>
-                  <p id="class-hub-tool-subtitle" class="muted small"></p>
-                </div>
-                <button type="button" id="class-hub-close-tool" class="secondary small">Fechar painel</button>
-              </div>
-              <div id="class-hub-tool-body"></div>
-            </div>
-
-            <div class="panel" id="class-hub-students-panel">
-              <div class="panel-head">
-                <div>
-                  <h3>Alunos da turma</h3>
-                  <p class="muted small">Gerencie matrículas, fichas, saúde, PcD, pareceres, boletins e justificativas.</p>
-                </div>
-              </div>
-
-              <div class="inline-controls" style="justify-content:space-between;">
-                <label style="min-width:130px;flex-direction:row;align-items:center;gap:8px;">
-                  <span>Mostrar</span>
-                  <select id="class-hub-page-size" style="width:auto;">
-                    <option value="10">10</option>
-                    <option value="25">25</option>
-                    <option value="50" selected>50</option>
-                    <option value="100">100</option>
-                  </select>
-                  <span>por página</span>
-                </label>
-
-                <label style="min-width:220px;flex-direction:row;align-items:center;gap:8px;">
-                  <span>Localizar:</span>
-                  <input type="text" id="class-hub-search" placeholder="Nome, código, INEP ou PCD...">
-                </label>
-              </div>
-
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Dados</th>
-                      <th>Aluno</th>
-                    </tr>
-                  </thead>
-                  <tbody id="class-hub-students-body"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- COLUNA DIREITA: CARACTERÍSTICAS E PORCENTAGEM POR SEXO -->
-          <aside style="display:flex;flex-direction:column;gap:18px;min-width:0;">
-            <div class="panel">
-              <p class="eyebrow">Características</p>
-              <div class="stats" style="grid-template-columns:1fr;">
-                <div class="stat">
-                  <span>Total de alunos únicos</span>
-                  <strong id="class-hub-stat-unique">0</strong>
-                  <small>Na turma selecionada</small>
-                </div>
-                <div class="stat">
-                  <span>Matriculados / Ativos</span>
-                  <strong id="class-hub-stat-active">0</strong>
-                  <small>Matrícula ativa</small>
-                </div>
-                <div class="stat">
-                  <span>Professores vinculados</span>
-                  <strong id="class-hub-stat-teachers">0</strong>
-                  <small>Regente e equipe da unidade</small>
-                </div>
-              </div>
-            </div>
-
-            <div class="panel">
-              <p class="eyebrow">Porcentagem por Sexo</p>
-              <div style="display:flex;flex-direction:column;gap:10px;">
-                <div>
-                  <div style="display:flex;justify-content:space-between;font-size:0.84rem;font-weight:700;">
-                    <span>Feminino</span>
-                    <span id="class-hub-fem-pct">0%</span>
-                  </div>
-                  <div style="height:10px;border-radius:999px;background:#e5e7eb;overflow:hidden;margin-top:4px;">
-                    <div id="class-hub-fem-bar" style="height:100%;width:0%;background:#15803d;"></div>
-                  </div>
-                </div>
-                <div>
-                  <div style="display:flex;justify-content:space-between;font-size:0.84rem;font-weight:700;">
-                    <span>Masculino</span>
-                    <span id="class-hub-masc-pct">0%</span>
-                  </div>
-                  <div style="height:10px;border-radius:999px;background:#e5e7eb;overflow:hidden;margin-top:4px;">
-                    <div id="class-hub-masc-bar" style="height:100%;width:0%;background:#dc2626;"></div>
-                  </div>
-                </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
-                  <div class="stat" style="padding:10px;">
-                    <strong id="class-hub-masc-count" style="font-size:1.2rem;">0</strong>
-                    <span>Masculino</span>
-                  </div>
-                  <div class="stat" style="padding:10px;">
-                    <strong id="class-hub-fem-count" style="font-size:1.2rem;">0</strong>
-                    <span>Feminino</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </aside>
-        </div>
-      </section>
-
       <!-- PÁGINA: MATRÍCULAS -->
       <section id="page-matriculas" class="page hidden">
         <div class="stats">
@@ -1025,7 +1264,6 @@
 
       <!-- PÁGINA: MATRIZ CURRICULAR -->
       <section id="page-matriz" class="page hidden">
-        <!-- UPLOAD E MIGRAÇÃO DE MATRIZ POR MODALIDADE (EXCLUSIVO SECRETARIA DE EDUCAÇÃO) -->
         <div class="panel" id="curriculum-upload-panel" data-roles="secretaria">
           <div class="panel-head">
             <div>
@@ -1192,7 +1430,6 @@
           </div>
         </div>
 
-        <!-- HISTÓRICO DE MIGRAÇÕES DE MATRIZ (EXCLUSIVO SECRETARIA DE EDUCAÇÃO) -->
         <div class="panel" id="curriculum-migrations-panel" data-roles="secretaria">
           <div class="panel-head">
             <div>
