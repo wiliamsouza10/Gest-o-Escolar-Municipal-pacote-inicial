@@ -598,6 +598,8 @@ function setSidebarStudentDropdownOpen(open) {
 
 function setFocusedClassSidebarVisibility(hideSidebar) {
   const shouldHide = Boolean(hideSidebar && isSchoolUnitProfile());
+  document.body?.classList.toggle("focused-class-view", shouldHide);
+
   const sidebarEl = document.querySelector("#app-view .sidebar");
   const topbarControls = document.querySelector("#app-view .topbar .inline-controls");
   const topbarSecure = document.querySelector("#app-view .topbar .secure");
