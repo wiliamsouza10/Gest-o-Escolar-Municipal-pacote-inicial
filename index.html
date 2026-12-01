@@ -555,17 +555,17 @@
 
         <!-- MENU SUSPENSO LATERAL NA OPÇÃO TURMAS (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
         <div class="sidebar-dropdown" id="sidebar-turmas-dropdown" data-roles="gestor,secretario_escolar">
-          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-turmas-toggle" data-page="turmas" aria-expanded="false">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-turmas-toggle" aria-expanded="false">
             <span class="nav-item-left">
               <span>🧩</span><span>Turmas</span>
             </span>
             <span class="sidebar-chevron" aria-hidden="true">▾</span>
           </button>
           <div class="sidebar-submenu hidden" id="sidebar-turmas-submenu">
-            <button type="button" class="sidebar-subitem" data-page="turmas" data-turma-action="cadastrar">
+            <button type="button" class="sidebar-subitem" data-page="cadastrar-turma">
               <span>➕ Cadastrar nova turma</span>
             </button>
-            <button type="button" class="sidebar-subitem" data-page="turmas" data-turma-action="gerenciar">
+            <button type="button" class="sidebar-subitem" data-page="gerenciar-turma">
               <span>🗂 Gerenciar turma</span>
             </button>
           </div>
@@ -1058,10 +1058,134 @@
         </div>
       </section>
 
-      <!-- PÁGINA: TURMAS -->
-      <section id="page-turmas" class="page hidden turma-clean-mode">
-        <div class="turma-settings-layout" id="turma-settings-layout">
-          <aside class="turma-settings-sidebar hidden" id="turma-settings-sidebar" aria-label="Configurações da Turma">
+      <!-- PÁGINA: CADASTRAR NOVA TURMA -->
+      <section id="page-cadastrar-turma" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Cadastrar nova turma</h3>
+              <p class="muted small">Preencha os dados da turma para cadastrá-la na unidade escolar. As turmas já cadastradas são gerenciadas individualmente em <strong>Gerenciar turma</strong>.</p>
+            </div>
+          </div>
+          <form id="class-form" class="form-grid">
+            <label>Nome da turma *<input type="text" name="name" required placeholder="Ex.: 1º Ano A ou Sala de AEE"></label>
+            <label>Tipo de turma *
+              <select name="class_type" required>
+                <option value="regular">Regular</option>
+                <option value="aee">AEE (Atendimento Educacional Especializado)</option>
+                <option value="complementar">Atividade Complementar</option>
+              </select>
+            </label>
+            <label>Etapa / Modalidade *
+              <select name="stage" required>
+                <option value="Educação Infantil">Educação Infantil</option>
+                <option value="Ensino Fundamental I (1º ao 5º ano)">Ensino Fundamental I (1º ao 5º ano)</option>
+                <option value="Ensino Fundamental II (6º ao 9º ano)">Ensino Fundamental II (6º ao 9º ano)</option>
+                <option value="EJA">EJA</option>
+                <option value="AEE">AEE</option>
+              </select>
+            </label>
+            <label>Turno *
+              <select name="shift" required>
+                <option value="Manhã">Manhã</option>
+                <option value="Tarde">Tarde</option>
+                <option value="Noite">Noite</option>
+                <option value="Integral">Integral</option>
+              </select>
+            </label>
+            <label>Ano letivo *<input type="number" name="school_year" id="class-school-year" required></label>
+            <label>Capacidade de vagas<input type="number" name="capacity" value="25" min="1"></label>
+            <label>Unidade escolar<select name="school_id" id="class-school"></select></label>
+            <button type="submit" class="primary">Salvar nova turma</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- PÁGINA: GERENCIAR TURMA -->
+      <section id="page-gerenciar-turma" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Gerenciar turma</h3>
+              <p class="muted small">Selecione uma turma cadastrada para editar seus dados ou abrir as configurações individuais da turma.</p>
+            </div>
+            <div class="inline-controls">
+              <input type="text" id="manage-class-search" placeholder="Buscar turma por nome, etapa ou turno..." style="min-width: 260px;">
+            </div>
+          </div>
+
+          <div id="edit-class-box" class="panel-sub hidden">
+            <h4>Editar turma cadastrada</h4>
+            <form id="edit-class-form" class="form-grid">
+              <input type="hidden" name="id" id="edit-class-id">
+              <label>Nome da turma *<input type="text" name="name" id="edit-class-name" required></label>
+              <label>Tipo de turma *
+                <select name="class_type" id="edit-class-type" required>
+                  <option value="regular">Regular</option>
+                  <option value="aee">AEE (Atendimento Educacional Especializado)</option>
+                  <option value="complementar">Atividade Complementar</option>
+                </select>
+              </label>
+              <label>Etapa / Modalidade *
+                <select name="stage" id="edit-class-stage" required>
+                  <option value="Educação Infantil">Educação Infantil</option>
+                  <option value="Ensino Fundamental I (1º ao 5º ano)">Ensino Fundamental I (1º ao 5º ano)</option>
+                  <option value="Ensino Fundamental II (6º ao 9º ano)">Ensino Fundamental II (6º ao 9º ano)</option>
+                  <option value="EJA">EJA</option>
+                  <option value="AEE">AEE</option>
+                </select>
+              </label>
+              <label>Turno *
+                <select name="shift" id="edit-class-shift" required>
+                  <option value="Manhã">Manhã</option>
+                  <option value="Tarde">Tarde</option>
+                  <option value="Noite">Noite</option>
+                  <option value="Integral">Integral</option>
+                </select>
+              </label>
+              <label>Ano letivo *<input type="number" name="school_year" id="edit-class-year" required></label>
+              <label>Capacidade de vagas<input type="number" name="capacity" id="edit-class-capacity" min="1"></label>
+              <div class="inline-controls">
+                <button type="submit" class="primary small">Salvar alterações da turma</button>
+                <button type="button" id="cancel-edit-class" class="secondary small">Cancelar</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID Turma</th>
+                  <th>Turma</th>
+                  <th>Tipo</th>
+                  <th>Etapa</th>
+                  <th>Turno</th>
+                  <th>Ano</th>
+                  <th>Vagas</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="manage-classes-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PÁGINA: CONFIGURAÇÕES INDIVIDUAIS DA TURMA (ABERTA AO CLICAR EM UMA TURMA ESPECÍFICA) -->
+      <section id="page-turmas" class="page hidden">
+        <div class="panel" style="margin-bottom: 14px;">
+          <div class="panel-head">
+            <div>
+              <h3 id="selected-turma-heading">Turma selecionada</h3>
+              <p id="selected-turma-subtitle" class="muted small">Configurações individualizadas da turma selecionada.</p>
+            </div>
+            <button type="button" id="back-to-gerenciar-turma" class="secondary small">← Voltar para Gerenciar turma</button>
+          </div>
+        </div>
+
+        <div class="turma-settings-layout">
+          <aside class="turma-settings-sidebar" aria-label="Configurações da Turma">
             <h3 class="turma-settings-heading">CONFIGURAÇÕES TURMA</h3>
 
             <nav class="turma-settings-menu">
@@ -1129,127 +1253,7 @@
             <div class="turma-id-badge" id="turma-id-badge">ID. Turma: —</div>
           </aside>
 
-          <div id="turma-cadastro-panel" class="panel hidden">
-            <div class="panel-head">
-              <div>
-                <h3>Cadastrar nova turma</h3>
-                <p class="muted small">Preencha os dados para criar uma nova turma regular ou de AEE na unidade escolar.</p>
-              </div>
-            </div>
-            <form id="turma-create-form" class="form-grid">
-              <label>Nome da turma *
-                <input type="text" name="name" id="turma-create-name" required placeholder="Ex.: 1º Ano A">
-              </label>
-              <label>Código da turma
-                <input type="text" name="class_code" id="turma-create-code" placeholder="Ex.: T-001">
-              </label>
-              <label>Complemento
-                <input type="text" name="class_complement" id="turma-create-complement" placeholder="Ex.: Anexo / Multisseriada">
-              </label>
-              <label>Etapa / Ano escolar *
-                <input type="text" name="grade_level" id="turma-create-grade" required placeholder="Ex.: Ensino Fundamental I">
-              </label>
-              <label>Turno *
-                <select name="shift" id="turma-create-shift" required>
-                  <option value="Manhã">Manhã</option>
-                  <option value="Tarde">Tarde</option>
-                  <option value="Noite">Noite</option>
-                  <option value="Integral">Integral</option>
-                </select>
-              </label>
-              <label>Tipo de atendimento *
-                <select name="class_type" id="turma-create-type" required>
-                  <option value="Regular">Regular</option>
-                  <option value="AEE">AEE</option>
-                </select>
-              </label>
-              <label>Ano letivo *
-                <input type="number" name="school_year" id="turma-create-year" min="2020" max="2100" required>
-              </label>
-              <label>Observações
-                <input type="text" name="notes" id="turma-create-notes" placeholder="Observações gerais da turma">
-              </label>
-              <button type="submit" class="primary">Cadastrar turma</button>
-            </form>
-          </div>
-
-          <div id="turma-gerenciar-panel" class="panel hidden">
-            <div class="panel-head">
-              <div>
-                <h3>Gerenciar turma</h3>
-                <p class="muted small">Visualize as turmas cadastradas e selecione <strong>Editar turma</strong> para alterar os dados da turma.</p>
-              </div>
-              <div class="inline-controls">
-                <input type="text" id="turma-manage-search" placeholder="Buscar turma por nome, código ou turno..." style="min-width: 260px;">
-              </div>
-            </div>
-
-            <div id="turma-edit-box" class="panel-sub hidden">
-              <div class="panel-head">
-                <div>
-                  <h4>Editar turma cadastrada</h4>
-                  <p class="muted small">Atualize as informações da turma selecionada e salve.</p>
-                </div>
-              </div>
-              <form id="turma-edit-form" class="form-grid">
-                <input type="hidden" name="id" id="turma-edit-id">
-                <label>Nome da turma *
-                  <input type="text" name="name" id="turma-edit-name" required>
-                </label>
-                <label>Código da turma
-                  <input type="text" name="class_code" id="turma-edit-code">
-                </label>
-                <label>Complemento
-                  <input type="text" name="class_complement" id="turma-edit-complement">
-                </label>
-                <label>Etapa / Ano escolar
-                  <input type="text" name="grade_level" id="turma-edit-grade">
-                </label>
-                <label>Turno
-                  <select name="shift" id="turma-edit-shift">
-                    <option value="Manhã">Manhã</option>
-                    <option value="Tarde">Tarde</option>
-                    <option value="Noite">Noite</option>
-                    <option value="Integral">Integral</option>
-                  </select>
-                </label>
-                <label>Tipo de atendimento
-                  <select name="class_type" id="turma-edit-type">
-                    <option value="Regular">Regular</option>
-                    <option value="AEE">AEE</option>
-                  </select>
-                </label>
-                <label>Ano letivo
-                  <input type="number" name="school_year" id="turma-edit-year" min="2020" max="2100">
-                </label>
-                <label>Observações
-                  <input type="text" name="notes" id="turma-edit-notes">
-                </label>
-                <div class="inline-controls">
-                  <button type="submit" class="primary small">Salvar alterações da turma</button>
-                  <button type="button" id="turma-cancel-edit" class="secondary small">Cancelar</button>
-                </div>
-              </form>
-            </div>
-
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Código</th>
-                    <th>Turma</th>
-                    <th>Etapa</th>
-                    <th>Turno</th>
-                    <th>Tipo</th>
-                    <th>Ano</th>
-                    <th>Ações</th>
-                  </tr>
-                </thead>
-                <tbody id="turma-manage-body"></tbody>
-              </table>
-            </div>
-          </div>
-
+          <div class="turma-settings-content" id="turma-settings-content">
             <div id="turma-inicio-view" class="panel">
               <div class="panel-head">
                 <div>
