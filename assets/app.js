@@ -655,7 +655,54 @@ function resetAppStateOnSignOut() {
   $("curriculum-upload-preview-box")?.classList.add("hidden");
   $("notice")?.classList.add("hidden");
 
-  setAuthViewVisibility(false);
+  $("manage-class-search")?.addEventListener("input", () => {
+  if (!isSchoolUnitProfile() || !hasBoundSchoolUnit()) return;
+  renderClasses(getSchoolUnitClasses());
+});
+
+$("manage-classes-body")?.addEventListener("click", e => {
+  if (!isSchoolUnitProfile() || !hasBoundSchoolUnit()) {
+    notice("Apenas Gestor escolar e Secretário escolar vinculados a uma unidade podem gerenciar turmas.", true);
+    return;
+  }
+
+  const editBtn = e.target.closest("[data-edit-class]");
+  if (editBtn) {
+    const classId = editBtn.dataset.editClass;
+    const targetClass = getSchoolUnitClasses().find(c => c.id === classId);
+    if (targetClass) {
+      populateEditClassModal(targetClass);
+    }
+    return;
+  }
+
+  const openBtn = e.target.closest("[data-open-turma]");
+  if (openBtn) {
+    const classId = openBtn.dataset.openTurma;
+    const targetClass = getSchoolUnitClasses().find(c => c.id === classId);
+    if (!targetClass) return;
+
+    document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
+    $("page-turmas")?.classList.remove("hidden");
+    $("page-title").textContent = `Turma · ${targetClass.name}`;
+    if ($("selected-turma-heading")) {
+      $("selected-turma-heading").textContent = `${targetClass.name} (${targetClass.grade_level || targetClass.stage || "Turma"})`;
+    }
+    if ($("selected-turma-subtitle")) {
+      $("selected-turma-subtitle").textContent = `Turno: ${targetClass.shift || "—"} · Ano letivo: ${targetClass.school_year || "—"} · Alunos enturmados: ${getActiveStudentCountForClass(targetClass.id)}`;
+    }
+    if ($("turma-id-badge")) {
+      $("turma-id-badge").textContent = `ID. Turma: ${targetClass.class_code || targetClass.id}`;
+    }
+  }
+});
+
+$("back-to-gerenciar-turma")?.addEventListener("click", () => {
+  if (!isSchoolUnitProfile() || !hasBoundSchoolUnit()) return;
+  go("gerenciar-turma");
+});
+
+setAuthViewVisibility(false);
   if ($("login-error")) $("login-error").textContent = "";
 }
 
@@ -763,6 +810,11 @@ function go(page) {
     page = isSecretaria() ? "alunos" : "inicio";
   }
 
+  if (page === "gerenciar-turma" && (!isSchoolUnitProfile() || !hasBoundSchoolUnit())) {
+    notice("A opção Gerenciar turma é exclusiva para Gestor escolar e Secretário escolar vinculados a uma unidade escolar.", true);
+    page = "inicio";
+  }
+
   if ((page === "matriculas" || page === "turmas" || page === "cadastrar-turma" || page === "gerenciar-turma") && !canManageClassesAndEnrollments()) {
     notice("Matrículas e Turmas estão disponíveis apenas para Gestor escolar e Secretário escolar vinculados a uma unidade escolar.", true);
     page = "inicio";
@@ -837,8 +889,18 @@ function go(page) {
     fillTransferSelects();
     renderStudentTransfers();
   }
-  if (page === "gerenciar-turma" && canManageClassesAndEnrollments()) {
-    renderClasses(getScopedClasses());
+  if (page === "gerenciar-turma") {
+    if (!isSchoolUnitProfile() || !hasBoundSchoolUnit()) {
+      notice("A opção Gerenciar turma é exclusiva para Gestor escolar e Secretário escolar vinculados a uma unidade escolar.", true);
+      go("inicio");
+      return;
+    }
+    const unitClasses = getSchoolUnitClasses();
+    renderClasses(unitClasses);
+    const manageSection = $("page-gerenciar-turma");
+    if (manageSection) {
+      manageSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
   if (page === "diario" && canAccessDiary()) loadLessons();
   if (page === "usuarios") {
@@ -1559,6 +1621,13 @@ function getScopedStudents() {
   const schoolId = getEffectiveSchoolId();
   if (!schoolId) return [];
   return cachedStudents.filter(s => s.school_id === schoolId);
+}
+
+function getSchoolUnitClasses() {
+  if (!isSchoolUnitProfile()) return [];
+  const unitSchoolId = currentProfile?.school_id || "";
+  if (!unitSchoolId) return [];
+  return cachedClasses.filter(c => c.school_id === unitSchoolId);
 }
 
 function getScopedClasses() {
@@ -3050,9 +3119,45 @@ function closeEditClassModal() {
   $("edit-class-form")?.reset();
 }
 
-function renderClasses(rows = getScopedClasses()) {
-  if (!$("classes-body")) return;
+function renderClasses(rows = (isSchoolUnitProfile() ? getSchoolUnitClasses() : getScopedClasses())) {
   const canAssignTeacher = canManageClassesAndEnrollments();
+  const canViewUnitClasses = isSchoolUnitProfile() && hasBoundSchoolUnit();
+
+  if ($("manage-classes-body")) {
+    const searchTerm = String($("manage-class-search")?.value || "").trim().toLowerCase();
+    const filteredManageRows = !canViewUnitClasses
+      ? []
+      : rows.filter(c => {
+          if (!searchTerm) return true;
+          return (
+            String(c.class_code || "").toLowerCase().includes(searchTerm) ||
+            String(c.name || "").toLowerCase().includes(searchTerm) ||
+            String(c.grade_level || c.stage || "").toLowerCase().includes(searchTerm) ||
+            String(c.shift || "").toLowerCase().includes(searchTerm)
+          );
+        });
+
+    $("manage-classes-body").innerHTML = filteredManageRows.map(c => {
+      const tipoLabel = isAeeClass(c) ? "AEE" : (c.class_type || c.modality || "Regular");
+      const etapaLabel = c.grade_level || c.stage || "—";
+      const vagasLabel = c.max_students ?? c.capacity ?? 25;
+      return `<tr>
+        <td>${escapeHtml(c.class_code || "—")}</td>
+        <td><strong>${escapeHtml(c.name || "—")}</strong></td>
+        <td>${escapeHtml(tipoLabel)}</td>
+        <td>${escapeHtml(etapaLabel)}</td>
+        <td>${escapeHtml(c.shift || "—")}</td>
+        <td>${escapeHtml(String(c.school_year || "—"))}</td>
+        <td>${escapeHtml(String(vagasLabel))}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="secondary small" data-edit-class="${escapeHtml(c.id)}">Editar</button>
+          <button type="button" class="primary small" data-open-turma="${escapeHtml(c.id)}">Abrir turma</button>
+        </td>
+      </tr>`;
+    }).join("") || '<tr><td colspan="8">Nenhuma turma cadastrada na unidade escolar.</td></tr>';
+  }
+
+  if (!$("classes-body")) return;
   $("classes-body").innerHTML = rows.map(c => {
     const classTeachers = getScopedTeachers(c.school_id);
     const currentTeacher = cachedProfiles.find(p => p.id === c.teacher_id);
