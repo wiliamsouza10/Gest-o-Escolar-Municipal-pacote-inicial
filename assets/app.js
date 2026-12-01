@@ -655,7 +655,11 @@ function resetAppStateOnSignOut() {
   $("curriculum-upload-preview-box")?.classList.add("hidden");
   $("notice")?.classList.add("hidden");
 
-  $("manage-class-search")?.addEventListener("input", () => {
+  setAuthViewVisibility(false);
+  if ($("login-error")) $("login-error").textContent = "";
+}
+
+$("manage-class-search")?.addEventListener("input", () => {
   if (!isSchoolUnitProfile() || !hasBoundSchoolUnit()) return;
   renderClasses(getSchoolUnitClasses());
 });
@@ -701,10 +705,6 @@ $("back-to-gerenciar-turma")?.addEventListener("click", () => {
   if (!isSchoolUnitProfile() || !hasBoundSchoolUnit()) return;
   go("gerenciar-turma");
 });
-
-setAuthViewVisibility(false);
-  if ($("login-error")) $("login-error").textContent = "";
-}
 
 async function validateMunicipalityReleaseForProfile(profile, emailLower) {
   const isOwner = isOwnerEmail(emailLower) || profile?.role === "proprietario";
@@ -4852,13 +4852,19 @@ $("class-form")?.addEventListener("submit", async e => {
   }
 
   const raw = formObject(e.target);
-  const targetSchoolId = getEffectiveSchoolId();
+  const selectedStageValue = String(
+    raw.grade_level ||
+    raw.stage ||
+    e.target.querySelector('[name="grade_level"], [name="stage"], #class-grade-level, #class-stage')?.value ||
+    ""
+  ).trim();
+  const targetSchoolId = getEffectiveSchoolId() || raw.school_id || e.target.querySelector('[name="school_id"], #class-school')?.value || "";
   if (!targetSchoolId) {
     notice("Seu perfil precisa estar vinculado a uma unidade escolar para criar turmas.", true);
     return;
   }
 
-  if (!raw.grade_level) {
+  if (!selectedStageValue) {
     notice("Selecione uma etapa de ensino para a turma.", true);
     return;
   }
@@ -4882,8 +4888,8 @@ $("class-form")?.addEventListener("submit", async e => {
       max_students: Number(raw.max_students) || 30,
       class_complement: String(raw.class_complement || "").trim() || null,
       inep_code: null,
-      modality: raw.modality || "Regular",
-      grade_level: String(raw.grade_level || "").trim(),
+      modality: raw.modality || raw.class_type || "Regular",
+      grade_level: selectedStageValue,
       mediation_type: raw.mediation_type || "Presencial",
       schooling: raw.schooling || "Sim",
       complementary_activity: raw.complementary_activity || "Não",
