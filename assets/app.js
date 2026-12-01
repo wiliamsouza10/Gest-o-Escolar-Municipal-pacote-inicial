@@ -596,28 +596,6 @@ function setSidebarStudentDropdownOpen(open) {
   toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
-function setFocusedClassSidebarVisibility(hideSidebar) {
-  const shouldHide = Boolean(hideSidebar && isSchoolUnitProfile());
-  document.body?.classList.toggle("focused-class-view", shouldHide);
-
-  const sidebarEl = document.querySelector("#app-view .sidebar");
-  const topbarControls = document.querySelector("#app-view .topbar .inline-controls");
-  const topbarSecure = document.querySelector("#app-view .topbar .secure");
-
-  if (sidebarEl) {
-    sidebarEl.classList.toggle("hidden", shouldHide);
-    sidebarEl.style.setProperty("display", shouldHide ? "none" : "", shouldHide ? "important" : "");
-    sidebarEl.setAttribute("aria-hidden", shouldHide ? "true" : "false");
-  }
-
-  if (topbarControls) {
-    topbarControls.classList.toggle("hidden", shouldHide);
-  }
-  if (topbarSecure) {
-    topbarSecure.classList.toggle("hidden", shouldHide);
-  }
-}
-
 function setAuthViewVisibility(isAuthenticated) {
   const loggedIn = Boolean(isAuthenticated);
   document.documentElement.classList.toggle("auth-logged-out", !loggedIn);
@@ -634,9 +612,6 @@ function setAuthViewVisibility(isAuthenticated) {
     appEl.classList.toggle("hidden", !loggedIn);
     appEl.style.setProperty("display", !loggedIn ? "none" : "", !loggedIn ? "important" : "");
     appEl.setAttribute("aria-hidden", !loggedIn ? "true" : "false");
-  }
-  if (!loggedIn) {
-    setFocusedClassSidebarVisibility(false);
   }
   window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -660,16 +635,13 @@ function resetAppStateOnSignOut() {
   activeLessonDetailSchoolId = null;
   activeCensusModuleKey = null;
   activeDraftSchoolModuleKey = null;
-  activeInspectClassId = null;
 
   setSidebarStudentDropdownOpen(false);
-  setFocusedClassSidebarVisibility(false);
   $("edit-student-box")?.classList.add("hidden");
   $("school-census-module-editor")?.classList.add("hidden");
   $("census-module-editor")?.classList.add("hidden");
   $("sec-lessons-school-detail")?.classList.add("hidden");
   $("curriculum-upload-preview-box")?.classList.add("hidden");
-  $("school-class-students-panel")?.classList.add("hidden");
   $("notice")?.classList.add("hidden");
 
   setAuthViewVisibility(false);
@@ -751,7 +723,6 @@ function showApp(profile, user) {
   });
 
   setSidebarStudentDropdownOpen(false);
-  setFocusedClassSidebarVisibility(false);
 
   if (!isSecretaria() && !isProprietario() && !profile.school_id) {
     notice("Seu perfil ainda não possui uma escola vinculada na tabela de perfis. Solicite à Secretaria de Educação o vínculo da unidade.", true);
@@ -793,12 +764,6 @@ function go(page) {
   if (page === "censo" && !canAccessCensus()) {
     notice("O Censo Escolar é gerenciado diretamente por Secretário escolar e Gestor escolar na unidade vinculada.", true);
     page = "inicio";
-  }
-
-  if (page !== "turmas" && activeInspectClassId) {
-    setClassesPageMode("default", null);
-  } else if (page !== "turmas") {
-    setFocusedClassSidebarVisibility(false);
   }
 
   document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
@@ -1641,21 +1606,30 @@ function getEnrolledStudentsForClass(classId) {
   return list.sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR"));
 }
 
+let activeTurmaTab = "inicio";
+
+function updateTurmaBadge(cls = null) {
+  const badge = $("turma-id-badge");
+  if (!badge) return;
+  const codeOrId = cls?.class_code || cls?.id || "—";
+  badge.textContent = `ID. Turma: ${codeOrId}`;
+}
+
+function setActiveTurmaTab(tab = "inicio", cls = null) {
+  activeTurmaTab = tab || "inicio";
+  document.querySelectorAll(".turma-settings-item[data-turma-tab]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.turmaTab === activeTurmaTab);
+  });
+  updateTurmaBadge(cls);
+}
+
 function setClassesPageMode(mode = "default", classId = null) {
   const pageClasses = $("page-turmas");
   if (!pageClasses) return;
 
-  const panels = Array.from(pageClasses.querySelectorAll(":scope > .panel"));
-  const createPanel = panels[0] || null;
-  const listPanel = panels[1] || null;
-  let detailPanel = $("school-class-students-panel");
-
-  if (!detailPanel) {
-    detailPanel = document.createElement("div");
-    detailPanel.id = "school-class-students-panel";
-    detailPanel.className = "panel hidden";
-    pageClasses.appendChild(detailPanel);
-  }
+  const subviewPanel = $("turma-subview-panel");
+  const legacyDetail = $("school-class-students-panel");
+  if (legacyDetail) legacyDetail.remove();
 
   if (mode === "students-only" && isSchoolUnitProfile() && classId) {
     activeInspectClassId = classId;
@@ -1665,69 +1639,111 @@ function setClassesPageMode(mode = "default", classId = null) {
       return;
     }
 
-    setFocusedClassSidebarVisibility(true);
-    if (createPanel) createPanel.classList.add("hidden");
-    if (listPanel) listPanel.classList.add("hidden");
-    detailPanel.classList.remove("hidden");
+    setActiveTurmaTab("alunos", cls);
 
-    const enrolledStudents = getEnrolledStudentsForClass(cls.id);
-    const tipo = isAeeClass(cls) ? "AEE" : "Regular";
-    const classTitle = [
-      cls.class_code ? `[${cls.class_code}]` : "",
-      cls.name || "Turma",
-      cls.class_complement ? `(${cls.class_complement})` : ""
-    ].filter(Boolean).join(" ");
-    const metaLine = [cls.grade_level, cls.shift, tipo, cls.school_year ? `Ano ${cls.school_year}` : ""]
-      .filter(Boolean)
-      .join(" · ");
+    if (subviewPanel) {
+      const enrolledStudents = getEnrolledStudentsForClass(cls.id);
+      const tipo = isAeeClass(cls) ? "AEE" : "Regular";
+      const classTitle = [
+        cls.class_code ? `[${cls.class_code}]` : "",
+        cls.name || "Turma",
+        cls.class_complement ? `(${cls.class_complement})` : ""
+      ].filter(Boolean).join(" ");
+      const metaLine = [cls.grade_level, cls.shift, tipo, cls.school_year ? `Ano ${cls.school_year}` : ""]
+        .filter(Boolean)
+        .join(" · ");
 
-    detailPanel.innerHTML = `
-      <div class="panel-head">
-        <div>
-          <h3>Alunos matriculados — ${escapeHtml(classTitle)}</h3>
-          <p class="muted small">${escapeHtml(metaLine)} · ${formatCount(enrolledStudents.length)} aluno(s) matriculado(s)</p>
+      subviewPanel.classList.remove("hidden");
+      subviewPanel.innerHTML = `
+        <div class="panel-head">
+          <div>
+            <h3>Alunos matriculados — ${escapeHtml(classTitle)}</h3>
+            <p class="muted small">${escapeHtml(metaLine)} · ${formatCount(enrolledStudents.length)} aluno(s) matriculado(s)</p>
+          </div>
+          <button type="button" id="back-to-school-classes-list" class="secondary small">Voltar ao início</button>
         </div>
-        <button type="button" id="back-to-school-classes-list" class="secondary small">Voltar para turmas</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Aluno</th>
-              <th>CPF</th>
-              <th>Nascimento</th>
-              <th>PcD</th>
-              <th>Responsável</th>
-              <th>Matrícula</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${enrolledStudents.map(st => `<tr>
-              <td><strong>${escapeHtml(st.full_name)}</strong></td>
-              <td>${escapeHtml(formatCpf(st.cpf))}</td>
-              <td>${escapeHtml(st.birth_date ? formatBrDate(st.birth_date) : "—")}</td>
-              <td>${st.is_pcd ? "Sim" : "Não"}</td>
-              <td>${escapeHtml(st.guardian_name || "—")}</td>
-              <td>${escapeHtml(st.enrollment_status === "ativa" ? "Ativa" : (st.enrollment_status || "Ativa"))}</td>
-            </tr>`).join("") || '<tr><td colspan="6">Nenhum aluno matriculado nesta turma.</td></tr>'}
-          </tbody>
-        </table>
-      </div>
-    `;
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Aluno</th>
+                <th>CPF</th>
+                <th>Nascimento</th>
+                <th>PcD</th>
+                <th>Responsável</th>
+                <th>Matrícula</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${enrolledStudents.map(st => `<tr>
+                <td><strong>${escapeHtml(st.full_name)}</strong></td>
+                <td>${escapeHtml(formatCpf(st.cpf))}</td>
+                <td>${escapeHtml(st.birth_date ? formatBrDate(st.birth_date) : "—")}</td>
+                <td>${st.is_pcd ? "Sim" : "Não"}</td>
+                <td>${escapeHtml(st.guardian_name || "—")}</td>
+                <td>${escapeHtml(st.enrollment_status === "ativa" ? "Ativa" : (st.enrollment_status || "Ativa"))}</td>
+              </tr>`).join("") || '<tr><td colspan="6">Nenhum aluno matriculado nesta turma.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
 
-    $("back-to-school-classes-list")?.addEventListener("click", () => {
-      setClassesPageMode("default", null);
-    });
+      $("back-to-school-classes-list")?.addEventListener("click", () => {
+        setClassesPageMode("default", null);
+      });
+    }
     return;
   }
 
   activeInspectClassId = null;
-  setFocusedClassSidebarVisibility(false);
-  detailPanel.classList.add("hidden");
-  detailPanel.innerHTML = "";
-  if (createPanel) createPanel.classList.remove("hidden");
-  if (listPanel) listPanel.classList.remove("hidden");
+  setActiveTurmaTab("inicio", null);
+  if (subviewPanel) {
+    subviewPanel.classList.add("hidden");
+    subviewPanel.innerHTML = "";
+  }
 }
+
+document.querySelectorAll(".turma-settings-item[data-turma-tab]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const tab = btn.dataset.turmaTab;
+    const currentClass = activeInspectClassId
+      ? (getScopedClasses().find(c => c.id === activeInspectClassId) || cachedClasses.find(c => c.id === activeInspectClassId) || null)
+      : null;
+
+    if (tab === "alunos" && activeInspectClassId && currentClass) {
+      setClassesPageMode("students-only", activeInspectClassId);
+      return;
+    }
+
+    setActiveTurmaTab(tab, currentClass);
+    const subviewPanel = $("turma-subview-panel");
+    if (!subviewPanel) return;
+
+    if (tab === "inicio") {
+      subviewPanel.classList.add("hidden");
+      subviewPanel.innerHTML = "";
+      return;
+    }
+
+    const labels = {
+      censo: "Censo da Turma",
+      alunos: "Gerenciar Alunos da Turma",
+      professores: "Gerenciar Professores da Turma",
+      monitores: "Gerenciar Monitores da Turma",
+      sorteio: "Sorteio Eletrônico"
+    };
+
+    subviewPanel.classList.remove("hidden");
+    subviewPanel.innerHTML = `
+      <div class="panel-head">
+        <div>
+          <h4>${escapeHtml(labels[tab] || "Configuração")}</h4>
+          <p class="muted small">${currentClass ? `Turma selecionada: ${escapeHtml(currentClass.name || "")}` : "Selecione uma turma para visualizar os registros vinculados."}</p>
+        </div>
+      </div>
+    `;
+  });
+});
 
 function openClassStudentsView(classId) {
   if (!isSchoolUnitProfile() || !classId) {
@@ -2257,9 +2273,6 @@ function applySchoolScope() {
   if (canManageClassesAndEnrollments()) {
     renderClasses(scopedClasses);
     renderEnrollments(scopedEnrollments);
-    if (activeInspectClassId) {
-      setClassesPageMode("students-only", activeInspectClassId);
-    }
   }
   fillSelects(scopedStudents, scopedClasses);
   renderUsers();
