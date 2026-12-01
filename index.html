@@ -383,6 +383,39 @@
       background: #429839 !important;
     }
 
+    /* Garante visibilidade e interatividade dos menus dropdown laterais (Aluno e Turmas) */
+    .sidebar .sidebar-dropdown {
+      position: relative;
+      z-index: 2;
+    }
+
+    .sidebar .sidebar-dropdown-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .sidebar .sidebar-dropdown-toggle .nav-item-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sidebar .sidebar-chevron {
+      transition: transform 0.2s ease;
+    }
+
+    .sidebar .sidebar-dropdown.open .sidebar-chevron {
+      transform: rotate(180deg);
+    }
+
+    .sidebar .sidebar-submenu:not(.hidden) {
+      display: flex;
+      flex-direction: column;
+    }
+
     @media (max-width: 900px) {
       #login-view .login-container {
         grid-template-columns: 1fr !important;
@@ -531,7 +564,7 @@
 
         <!-- MENU SUSPENSO LATERAL NA OPÇÃO ALUNO (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
         <div class="sidebar-dropdown" id="sidebar-aluno-dropdown" data-roles="gestor,secretario_escolar">
-          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-aluno-toggle" aria-expanded="false">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-aluno-toggle" aria-expanded="false" aria-controls="sidebar-aluno-submenu">
             <span class="nav-item-left">
               <span>🎓</span><span>Aluno</span>
             </span>
@@ -555,7 +588,7 @@
 
         <!-- MENU SUSPENSO LATERAL NA OPÇÃO TURMAS (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
         <div class="sidebar-dropdown" id="sidebar-turmas-dropdown" data-roles="gestor,secretario_escolar">
-          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-turmas-toggle" aria-expanded="false">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-turmas-toggle" aria-expanded="false" aria-controls="sidebar-turmas-submenu">
             <span class="nav-item-left">
               <span>🧩</span><span>Turmas</span>
             </span>
@@ -1889,21 +1922,42 @@
 
   <script>
     (function () {
-      const turmasToggle = document.getElementById("sidebar-turmas-toggle");
-      const turmasSubmenu = document.getElementById("sidebar-turmas-submenu");
-      const turmasDropdown = document.getElementById("sidebar-turmas-dropdown");
+      function initSidebarDropdown(toggleId, submenuId, dropdownId) {
+        const toggle = document.getElementById(toggleId);
+        const submenu = document.getElementById(submenuId);
+        const dropdown = document.getElementById(dropdownId);
+        if (!toggle || !submenu || !dropdown) return;
+
+        function setExpanded(open) {
+          submenu.classList.toggle("hidden", !open);
+          dropdown.classList.toggle("open", open);
+          toggle.setAttribute("aria-expanded", String(open));
+        }
+
+        toggle.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const willOpen = submenu.classList.contains("hidden");
+          setExpanded(willOpen);
+        });
+
+        submenu.addEventListener("click", (e) => {
+          const subitem = e.target.closest(".sidebar-subitem[data-page]");
+          if (!subitem) return;
+          const page = subitem.getAttribute("data-page");
+          if (page) {
+            setExpanded(true);
+            document.dispatchEvent(new CustomEvent("sge:navigate", { detail: { page, source: "sidebar-dropdown" } }));
+          }
+        });
+      }
+
+      initSidebarDropdown("sidebar-aluno-toggle", "sidebar-aluno-submenu", "sidebar-aluno-dropdown");
+      initSidebarDropdown("sidebar-turmas-toggle", "sidebar-turmas-submenu", "sidebar-turmas-dropdown");
+
       const editBox = document.getElementById("edit-class-box");
       const cancelEditBtn = document.getElementById("cancel-edit-class");
       const editForm = document.getElementById("edit-class-form");
-
-      if (turmasToggle && turmasSubmenu && turmasDropdown) {
-        turmasToggle.addEventListener("click", () => {
-          const isHidden = turmasSubmenu.classList.contains("hidden");
-          turmasSubmenu.classList.toggle("hidden", !isHidden);
-          turmasDropdown.classList.toggle("open", isHidden);
-          turmasToggle.setAttribute("aria-expanded", String(isHidden));
-        });
-      }
 
       if (cancelEditBtn && editBox) {
         cancelEditBtn.addEventListener("click", () => {
