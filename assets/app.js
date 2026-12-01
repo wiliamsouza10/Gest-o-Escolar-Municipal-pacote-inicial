@@ -596,6 +596,26 @@ function setSidebarStudentDropdownOpen(open) {
   toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
+function setAuthViewVisibility(isAuthenticated) {
+  const loggedIn = Boolean(isAuthenticated);
+  document.documentElement.classList.toggle("auth-logged-out", !loggedIn);
+  document.body?.classList.toggle("auth-logged-out", !loggedIn);
+
+  const loginEl = $("login-view");
+  const appEl = $("app-view");
+  if (loginEl) {
+    loginEl.classList.toggle("hidden", loggedIn);
+    loginEl.style.setProperty("display", loggedIn ? "none" : "", loggedIn ? "important" : "");
+    loginEl.setAttribute("aria-hidden", loggedIn ? "true" : "false");
+  }
+  if (appEl) {
+    appEl.classList.toggle("hidden", !loggedIn);
+    appEl.style.setProperty("display", !loggedIn ? "none" : "", !loggedIn ? "important" : "");
+    appEl.setAttribute("aria-hidden", !loggedIn ? "true" : "false");
+  }
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
 function resetAppStateOnSignOut() {
   currentProfile = null;
   currentAuthEmail = "";
@@ -624,8 +644,7 @@ function resetAppStateOnSignOut() {
   $("curriculum-upload-preview-box")?.classList.add("hidden");
   $("notice")?.classList.add("hidden");
 
-  $("app-view")?.classList.add("hidden");
-  $("login-view")?.classList.remove("hidden");
+  setAuthViewVisibility(false);
   if ($("login-error")) $("login-error").textContent = "";
 }
 
@@ -693,8 +712,7 @@ function showApp(profile, user) {
     selectedSchoolId = profile.school_id || "";
   }
 
-  $("login-view").classList.add("hidden");
-  $("app-view").classList.remove("hidden");
+  setAuthViewVisibility(true);
   $("user-name").textContent = profile.full_name || formatCpf(profile.cpf) || user.email;
   updateRoleLabel();
   $("avatar").textContent = (profile.full_name || formatCpf(profile.cpf) || user.email || "U").charAt(0).toUpperCase();
@@ -822,7 +840,12 @@ function go(page) {
 }
 
 document.querySelectorAll(".nav-item[data-page]").forEach(b => {
-  b.addEventListener("click", () => go(b.dataset.page));
+  b.addEventListener("click", () => {
+    if (b.dataset.page === "turmas") {
+      setClassesPageMode("default", null);
+    }
+    go(b.dataset.page);
+  });
 });
 
 $("sidebar-aluno-toggle")?.addEventListener("click", e => {
@@ -1551,6 +1574,133 @@ function getActiveStudentCountForClass(classId) {
   return activeStudentIds.size;
 }
 
+let activeInspectClassId = null;
+
+function getEnrolledStudentsForClass(classId) {
+  if (!classId) return [];
+  const studentById = new Map(cachedStudents.map(s => [s.id, s]));
+  const seenStudentIds = new Set();
+  const list = [];
+
+  for (const en of cachedEnrollments) {
+    if (en.class_id !== classId || en.status === "cancelada") continue;
+    const stu = en.students || studentById.get(en.student_id);
+    if (!stu) continue;
+    const key = stu.id || en.student_id;
+    if (key && seenStudentIds.has(key)) continue;
+    if (key) seenStudentIds.add(key);
+
+    list.push({
+      id: stu.id || en.student_id || "",
+      full_name: stu.full_name || "Estudante sem nome",
+      cpf: stu.cpf || "",
+      birth_date: stu.birth_date || "",
+      is_pcd: isPcdStudent(stu),
+      guardian_name: stu.guardian_name || "",
+      guardian_phone: stu.guardian_phone || "",
+      enrollment_status: en.status || "ativa",
+      school_year: en.school_year || ""
+    });
+  }
+
+  return list.sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR"));
+}
+
+function setClassesPageMode(mode = "default", classId = null) {
+  const pageClasses = $("page-turmas");
+  if (!pageClasses) return;
+
+  const panels = Array.from(pageClasses.querySelectorAll(":scope > .panel"));
+  const createPanel = panels[0] || null;
+  const listPanel = panels[1] || null;
+  let detailPanel = $("school-class-students-panel");
+
+  if (!detailPanel) {
+    detailPanel = document.createElement("div");
+    detailPanel.id = "school-class-students-panel";
+    detailPanel.className = "panel hidden";
+    pageClasses.appendChild(detailPanel);
+  }
+
+  if (mode === "students-only" && isSchoolUnitProfile() && classId) {
+    activeInspectClassId = classId;
+    const cls = getScopedClasses().find(c => c.id === classId) || cachedClasses.find(c => c.id === classId);
+    if (!cls) {
+      setClassesPageMode("default", null);
+      return;
+    }
+
+    if (createPanel) createPanel.classList.add("hidden");
+    if (listPanel) listPanel.classList.add("hidden");
+    detailPanel.classList.remove("hidden");
+
+    const enrolledStudents = getEnrolledStudentsForClass(cls.id);
+    const tipo = isAeeClass(cls) ? "AEE" : "Regular";
+    const classTitle = [
+      cls.class_code ? `[${cls.class_code}]` : "",
+      cls.name || "Turma",
+      cls.class_complement ? `(${cls.class_complement})` : ""
+    ].filter(Boolean).join(" ");
+    const metaLine = [cls.grade_level, cls.shift, tipo, cls.school_year ? `Ano ${cls.school_year}` : ""]
+      .filter(Boolean)
+      .join(" · ");
+
+    detailPanel.innerHTML = `
+      <div class="panel-head">
+        <div>
+          <h3>Alunos matriculados — ${escapeHtml(classTitle)}</h3>
+          <p class="muted small">${escapeHtml(metaLine)} · ${formatCount(enrolledStudents.length)} aluno(s) matriculado(s)</p>
+        </div>
+        <button type="button" id="back-to-school-classes-list" class="secondary small">Voltar para turmas</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Aluno</th>
+              <th>CPF</th>
+              <th>Nascimento</th>
+              <th>PcD</th>
+              <th>Responsável</th>
+              <th>Matrícula</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${enrolledStudents.map(st => `<tr>
+              <td><strong>${escapeHtml(st.full_name)}</strong></td>
+              <td>${escapeHtml(formatCpf(st.cpf))}</td>
+              <td>${escapeHtml(st.birth_date ? formatBrDate(st.birth_date) : "—")}</td>
+              <td>${st.is_pcd ? "Sim" : "Não"}</td>
+              <td>${escapeHtml(st.guardian_name || "—")}</td>
+              <td>${escapeHtml(st.enrollment_status === "ativa" ? "Ativa" : (st.enrollment_status || "Ativa"))}</td>
+            </tr>`).join("") || '<tr><td colspan="6">Nenhum aluno matriculado nesta turma.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    $("back-to-school-classes-list")?.addEventListener("click", () => {
+      setClassesPageMode("default", null);
+    });
+    return;
+  }
+
+  activeInspectClassId = null;
+  detailPanel.classList.add("hidden");
+  detailPanel.innerHTML = "";
+  if (createPanel) createPanel.classList.remove("hidden");
+  if (listPanel) listPanel.classList.remove("hidden");
+}
+
+function openClassStudentsView(classId) {
+  if (!isSchoolUnitProfile() || !classId) {
+    go("turmas");
+    return;
+  }
+  go("turmas");
+  setClassesPageMode("students-only", classId);
+}
+
 function renderSchoolClassesQuickSpace(scopedClasses = getScopedClasses()) {
   const standardGrid = $("standard-quick-grid");
   const classesSpace = $("school-classes-panel-space");
@@ -1571,10 +1721,10 @@ function renderSchoolClassesQuickSpace(scopedClasses = getScopedClasses()) {
   standardGrid.classList.add("hidden");
   classesSpace.classList.remove("hidden");
   if (titleEl) titleEl.textContent = "Turmas da escola";
-  if (subtitleEl) subtitleEl.textContent = "";
+  if (subtitleEl) subtitleEl.textContent = "Clique na turma para visualizar apenas os alunos matriculados.";
 
   if (!scopedClasses.length) {
-    classesSpace.innerHTML = "";
+    classesSpace.innerHTML = '<p class="muted small">Nenhuma turma cadastrada para esta unidade escolar.</p>';
     return;
   }
 
@@ -1586,15 +1736,15 @@ function renderSchoolClassesQuickSpace(scopedClasses = getScopedClasses()) {
       .join(" · ");
     const codeBadge = cls.class_code ? `[${cls.class_code}] ` : "";
 
-    return `<button type="button" class="quick" data-goto="turmas">
+    return `<button type="button" class="quick" data-inspect-class="${escapeHtml(cls.id)}">
       <b>🧩</b>
       <strong>${escapeHtml(codeBadge + (cls.name || "Turma"))}</strong>
       <span>${escapeHtml(details)}</span>
     </button>`;
   }).join("") + `</div>`;
 
-  classesSpace.querySelectorAll("[data-goto]").forEach(btn => {
-    btn.addEventListener("click", () => go(btn.dataset.goto));
+  classesSpace.querySelectorAll("[data-inspect-class]").forEach(btn => {
+    btn.addEventListener("click", () => openClassStudentsView(btn.dataset.inspectClass));
   });
 }
 
@@ -2084,13 +2234,39 @@ function applySchoolScope() {
 
 async function fetchRows(table, select = "*") {
   if (!supabase) throw new Error("Cliente Supabase não inicializado.");
-  const orderCol = table === "schools" ? "name" : "created_at";
-  const ascending = table === "schools";
-  const { data, error } = await supabase
+  const isSchools = table === "schools";
+  const orderCol = isSchools
+    ? "name"
+    : (table === "school_census_mappings" ? "updated_at" : "created_at");
+  const ascending = isSchools;
+
+  let { data, error } = await supabase
     .from(table)
     .select(select)
     .order(orderCol, { ascending })
     .limit(500);
+
+  if (error && error.code === "42703" && !isSchools) {
+    const fallbackCol = orderCol === "created_at" ? "updated_at" : null;
+    if (fallbackCol) {
+      const retry = await supabase
+        .from(table)
+        .select(select)
+        .order(fallbackCol, { ascending: false })
+        .limit(500);
+      data = retry.data;
+      error = retry.error;
+    }
+    if (error && error.code === "42703") {
+      const unordered = await supabase
+        .from(table)
+        .select(select)
+        .limit(500);
+      data = unordered.data;
+      error = unordered.error;
+    }
+  }
+
   if (error) throw error;
   return data || [];
 }
@@ -2959,7 +3135,6 @@ function renderClasses(rows = getScopedClasses()) {
     const activeCount = getActiveStudentCountForClass(c.id);
     const isAee = isAeeClass(c);
     const teacherLabel = currentTeacher?.full_name || formatCpf(currentTeacher?.cpf) || "Não definido";
-    const openHubBtn = isSchoolUnitProfile() ? `<button type="button" class="primary small" data-open-class-hub="${escapeHtml(c.id)}" style="margin-bottom:4px;">Abrir Turma</button><br>` : "";
     const teacherCell = canAssignTeacher
       ? `<select data-assign-teacher="${escapeHtml(c.id)}">
           <option value="">Não definido</option>
@@ -2978,16 +3153,10 @@ function renderClasses(rows = getScopedClasses()) {
       <td>${escapeHtml(formatSchedule(c.start_time, c.end_time))}</td>
       <td>${escapeHtml(String(c.school_year || "—"))}</td>
       <td>${escapeHtml(c.schools?.name || "—")}</td>
-      <td>${openHubBtn}${teacherCell}</td>
+      <td>${teacherCell}</td>
     </tr>`;
   }).join("") || '<tr><td colspan="11">Nenhuma turma cadastrada.</td></tr>';
 }
-
-$("classes-body")?.addEventListener("click", e => {
-  const hubBtn = e.target.closest("[data-open-class-hub]");
-  if (!hubBtn || !isSchoolUnitProfile()) return;
-  openClassDetailHub(hubBtn.dataset.openClassHub, "inicio");
-});
 
 $("classes-body")?.addEventListener("change", async e => {
   const select = e.target.closest("[data-assign-teacher]");
@@ -4799,625 +4968,11 @@ $("save-attendance")?.addEventListener("click", async () => {
   }
 });
 
+setAuthViewVisibility(false);
+
 const today = getTodayIso();
 document.querySelectorAll('input[type="date"]').forEach(d => {
   if (d.name !== "birth_date" && d.name !== "expires_at") d.value = today;
 });
 document.querySelectorAll('input[name="school_year"]').forEach(y => y.value = new Date().getFullYear());
 if ($("census-year-input")) $("census-year-input").value = new Date().getFullYear();
-
-
-// --- PÁGINA DE TURMA COMPLETA (SECRETÁRIO ESCOLAR E GESTOR ESCOLAR) ---
-const CLASS_HUB_META_STORAGE_KEY = "ge_turma_hub_meta_v1";
-let activeHubClassId = null;
-let activeHubClassAction = "inicio";
-let classHubMetaStore = loadLocalJson(CLASS_HUB_META_STORAGE_KEY, {});
-
-function saveClassHubMeta() {
-  saveLocalJson(CLASS_HUB_META_STORAGE_KEY, classHubMetaStore);
-}
-
-function getClassHubRecord(classId) {
-  if (!classId) return { justifications: [], opinions: [], grades: [], schedule: [] };
-  if (!classHubMetaStore[classId]) {
-    classHubMetaStore[classId] = {
-      justifications: [],
-      opinions: [],
-      grades: [],
-      schedule: [
-        { day: "Segunda-feira", slot: "1º Horário", subject: "Língua Portuguesa" },
-        { day: "Terça-feira", slot: "1º Horário", subject: "Matemática" },
-        { day: "Quarta-feira", slot: "1º Horário", subject: "Ciências / História" }
-      ]
-    };
-  }
-  return classHubMetaStore[classId];
-}
-
-function canOpenClassHub() {
-  return isSchoolUnitProfile();
-}
-
-function getStudentSexCategory(student) {
-  const raw = String(student?.sex || student?.gender || "").trim().toLowerCase();
-  if (raw.startsWith("f") || raw === "feminino") return "feminino";
-  if (raw.startsWith("m") || raw === "masculino") return "masculino";
-  const firstName = String(student?.full_name || "").trim().split(/\s+/)[0].toLowerCase();
-  if (["ana", "camily", "camila", "maria", "julia", "júlia", "beatriz", "sofia", "laura", "isabela", "luiza", "vitória", "vitoria", "cicilia", "cecília"].includes(firstName)) {
-    return "feminino";
-  }
-  if (["carlos", "joão", "joao", "pedro", "lucas", "gabriel", "rafael", "mateus", "matheus", "arthur", "davi", "bruno", "gustavo"].includes(firstName)) {
-    return "masculino";
-  }
-  return "feminino";
-}
-
-function getClassHubEnrolledDetails(classId) {
-  const studentById = new Map(cachedStudents.map(s => [s.id, s]));
-  const items = [];
-  const seen = new Set();
-
-  for (const en of cachedEnrollments) {
-    if (en.class_id !== classId) continue;
-    const stu = en.students || studentById.get(en.student_id) || {};
-    const sid = stu.id || en.student_id || `en-${items.length}`;
-    if (seen.has(sid)) continue;
-    seen.add(sid);
-
-    const codeNum = String(stu.student_code || stu.code || "").trim() || String(1000 + items.length);
-    const inepNum = String(stu.inep_code || stu.inep || "").trim() || String(150000000000 + items.length * 137);
-    const enrollCode = String(en.enrollment_code || "").trim() || String(14000 + items.length * 19);
-
-    items.push({
-      enrollmentId: en.id,
-      studentId: sid,
-      fullName: stu.full_name || "Estudante sem nome",
-      cpf: stu.cpf || "",
-      birthDate: stu.birth_date || "",
-      guardianName: stu.guardian_name || "",
-      guardianPhone: stu.guardian_phone || "",
-      notes: stu.notes || "",
-      isPcd: isPcdStudent(stu),
-      sex: getStudentSexCategory(stu),
-      codeNum,
-      inepNum,
-      enrollCode,
-      enrollmentDate: en.created_at ? String(en.created_at).slice(0, 10) : getTodayIso(),
-      status: en.status || "ativa",
-      usesTransport: usesTransport(en),
-      schoolYear: en.school_year || new Date().getFullYear()
-    });
-  }
-
-  return items;
-}
-
-function openClassDetailHub(classId, initialAction = "inicio") {
-  if (!canOpenClassHub()) {
-    notice("A visão completa da turma é exclusiva dos perfis Secretário escolar e Gestor escolar.", true);
-    return;
-  }
-  const cls = getScopedClasses().find(c => c.id === classId) || cachedClasses.find(c => c.id === classId);
-  if (!cls) {
-    notice("Turma não encontrada.", true);
-    return;
-  }
-
-  activeHubClassId = cls.id;
-  activeHubClassAction = initialAction || "inicio";
-
-  document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
-  $("page-detalhe-turma")?.classList.remove("hidden");
-  $("page-title").textContent = `Turma · ${cls.name || "Detalhes"}`;
-
-  renderClassDetailHub();
-  if (activeHubClassAction && activeHubClassAction !== "inicio") {
-    executeClassHubAction(activeHubClassAction);
-  }
-}
-
-function renderClassDetailHub() {
-  if (!activeHubClassId) return;
-  const cls = getScopedClasses().find(c => c.id === activeHubClassId) || cachedClasses.find(c => c.id === activeHubClassId);
-  if (!cls) return;
-
-  const school = cachedSchools.find(s => s.id === cls.school_id) || getActiveSchool();
-  const enrolled = getClassHubEnrolledDetails(cls.id);
-  const query = String($("class-hub-search")?.value || "").trim().toLowerCase();
-  const pageSize = Number($("class-hub-page-size")?.value) || 50;
-
-  const filtered = query
-    ? enrolled.filter(item =>
-        item.fullName.toLowerCase().includes(query) ||
-        item.codeNum.toLowerCase().includes(query) ||
-        item.inepNum.toLowerCase().includes(query) ||
-        (item.isPcd && "pcd".includes(query))
-      )
-    : enrolled;
-
-  const visibleRows = filtered.slice(0, pageSize);
-
-  if ($("class-hub-breadcrumb")) {
-    $("class-hub-breadcrumb").textContent = `Listar Turmas / Painel Turma Cód. ${cls.class_code || "—"}`;
-  }
-  if ($("class-hub-title")) {
-    $("class-hub-title").textContent = `${cls.name || "Turma"}${cls.shift ? ` · ${cls.shift}` : ""}`;
-  }
-  if ($("class-hub-subtitle")) {
-    $("class-hub-subtitle").textContent = `${cls.grade_level || "Etapa"} · ${school?.name || "Unidade Escolar"} · Ano ${cls.school_year || new Date().getFullYear()}`;
-  }
-  if ($("class-hub-status-badge")) {
-    $("class-hub-status-badge").textContent = cls.status || "Aberta";
-  }
-  if ($("class-hub-code")) {
-    $("class-hub-code").textContent = cls.class_code || cls.id;
-  }
-
-  const matchingCurriculum = cachedCurriculum.filter(item =>
-    !item.school_id || item.school_id === cls.school_id
-  );
-  const totalHours = matchingCurriculum.reduce((acc, item) => acc + (Number(item.annual_hours) || 0), 0);
-  if ($("class-hub-disciplines-summary")) {
-    $("class-hub-disciplines-summary").textContent =
-      `${matchingCurriculum.length} componente(s) / atividade(s) · Carga horária anual somada: ${totalHours}h`;
-  }
-  if ($("class-hub-disciplines-body")) {
-    $("class-hub-disciplines-body").innerHTML = matchingCurriculum.map(item => `<tr>
-      <td><strong>${escapeHtml(item.subject)}</strong></td>
-      <td>${escapeHtml(item.area || "—")}</td>
-      <td>${escapeHtml(formatRequirementLabel(item.requirement_type))}</td>
-      <td>${escapeHtml(String(item.annual_hours || 0))}h</td>
-    </tr>`).join("") || '<tr><td colspan="4">Nenhum componente curricular vinculado.</td></tr>';
-  }
-
-  const activeCount = enrolled.filter(x => x.status === "ativa").length;
-  const teachersCount = getScopedTeachers(cls.school_id).length || (cls.teacher_id ? 1 : 0);
-  const mascCount = enrolled.filter(x => x.sex === "masculino").length;
-  const femCount = enrolled.filter(x => x.sex === "feminino").length;
-  const totalSex = mascCount + femCount;
-  const femPct = totalSex ? ((femCount / totalSex) * 100).toFixed(2) : "0.00";
-  const mascPct = totalSex ? ((mascCount / totalSex) * 100).toFixed(2) : "0.00";
-
-  if ($("class-hub-stat-unique")) $("class-hub-stat-unique").textContent = formatCount(enrolled.length);
-  if ($("class-hub-stat-active")) $("class-hub-stat-active").textContent = formatCount(activeCount);
-  if ($("class-hub-stat-teachers")) $("class-hub-stat-teachers").textContent = formatCount(teachersCount);
-
-  if ($("class-hub-fem-pct")) $("class-hub-fem-pct").textContent = `${femPct}%`;
-  if ($("class-hub-masc-pct")) $("class-hub-masc-pct").textContent = `${mascPct}%`;
-  if ($("class-hub-fem-bar")) $("class-hub-fem-bar").style.width = `${femPct}%`;
-  if ($("class-hub-masc-bar")) $("class-hub-masc-bar").style.width = `${mascPct}%`;
-  if ($("class-hub-masc-count")) $("class-hub-masc-count").textContent = formatCount(mascCount);
-  if ($("class-hub-fem-count")) $("class-hub-fem-count").textContent = formatCount(femCount);
-
-  if ($("class-hub-students-body")) {
-    $("class-hub-students-body").innerHTML = visibleRows.map((st, idx) => {
-      const statusLabel = st.status === "ativa" ? "Matriculado" : (st.status || "Ativo");
-      const pcdBadge = st.isPcd
-        ? `<br><span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;background:#fef3c7;color:#b45309;font-size:0.75rem;font-weight:700;">Aluno PCD</span>`
-        : "";
-      return `<tr>
-        <td><strong>${idx + 1}</strong></td>
-        <td>
-          <div><strong>Cód.</strong> ${escapeHtml(st.codeNum)}</div>
-          <div class="tiny">INEP: ${escapeHtml(st.inepNum)}</div>
-          <div style="margin-top:4px;display:flex;flex-direction:column;gap:4px;">
-            <button type="button" class="secondary small" data-hub-exc-matricula="${escapeHtml(st.enrollmentId)}" data-hub-student-name="${escapeHtml(st.fullName)}">✕ Exc. Mat.</button>
-            <button type="button" class="primary small" data-hub-gerenciar-mat="${escapeHtml(st.enrollmentId)}">✓ Gerenciar matrícula ${escapeHtml(st.enrollCode)}</button>
-          </div>
-          ${pcdBadge}
-        </td>
-        <td>
-          <div><strong>${escapeHtml(st.fullName)}</strong></div>
-          <div class="tiny">Dt. Matrícula: ${escapeHtml(formatBrDate(st.enrollmentDate))}</div>
-          <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="secondary small" data-hub-ficha="${escapeHtml(st.studentId)}">Imp. Ficha</button>
-            <span style="display:inline-block;padding:4px 8px;border-radius:6px;background:#dbeafe;color:#1d4ed8;font-size:0.75rem;font-weight:700;">${escapeHtml(statusLabel)}</span>
-            <button type="button" class="secondary small" data-hub-saude="${escapeHtml(st.studentId)}">Informe Saúde</button>
-          </div>
-        </td>
-      </tr>`;
-    }).join("") || '<tr><td colspan="3">Nenhum aluno vinculado a esta turma.</td></tr>';
-  }
-}
-
-function openClassHubTool(title, subtitle, htmlContent) {
-  const panel = $("class-hub-tool-panel");
-  if (!panel) return;
-  panel.classList.remove("hidden");
-  if ($("class-hub-tool-title")) $("class-hub-tool-title").textContent = title;
-  if ($("class-hub-tool-subtitle")) $("class-hub-tool-subtitle").textContent = subtitle || "";
-  if ($("class-hub-tool-body")) $("class-hub-tool-body").innerHTML = htmlContent;
-}
-
-function executeClassHubAction(action) {
-  if (!activeHubClassId) return;
-  const cls = getScopedClasses().find(c => c.id === activeHubClassId) || cachedClasses.find(c => c.id === activeHubClassId);
-  if (!cls) return;
-
-  activeHubClassAction = action;
-  const enrolled = getClassHubEnrolledDetails(cls.id);
-  const record = getClassHubRecord(cls.id);
-
-  switch (action) {
-    case "inicio":
-      $("class-hub-tool-panel")?.classList.add("hidden");
-      break;
-
-    case "censo":
-      go("censo");
-      break;
-
-    case "gerenciar_alunos": {
-      const availableStudents = getScopedStudents();
-      openClassHubTool(
-        "Gerenciar Alunos da Turma",
-        "Vincule estudantes da unidade escolar a esta turma ou consulte os enturmados.",
-        `<form id="hub-add-enrollment-form" class="form-grid">
-          <label>Aluno da unidade *
-            <select name="student_id" required>
-              <option value="">Selecione</option>
-              ${availableStudents.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.full_name)}${isPcdStudent(s) ? " (PcD)" : ""}</option>`).join("")}
-            </select>
-          </label>
-          <label>Transporte escolar?
-            <select name="uses_school_transport">
-              <option value="false">Não</option>
-              <option value="true">Sim</option>
-            </select>
-          </label>
-          <button type="submit" class="primary">Enturmar na turma</button>
-        </form>`
-      );
-      $("hub-add-enrollment-form")?.addEventListener("submit", async e => {
-        e.preventDefault();
-        const data = formObject(e.target);
-        if (!data.student_id || !supabase) return;
-        const { error } = await supabase.from("enrollments").insert({
-          student_id: data.student_id,
-          class_id: cls.id,
-          school_year: cls.school_year || new Date().getFullYear(),
-          uses_school_transport: data.uses_school_transport === "true",
-          status: "ativa"
-        });
-        if (error) {
-          notice(`Não foi possível enturmar (${formatSupabaseError(error)}).`, true);
-          return;
-        }
-        notice("Aluno enturmado com sucesso.");
-        await loadAll();
-        renderClassDetailHub();
-        executeClassHubAction("gerenciar_alunos");
-      });
-      break;
-    }
-
-    case "gerenciar_professores": {
-      const teachers = getScopedTeachers(cls.school_id);
-      openClassHubTool(
-        "Gerenciar Professores da Turma",
-        "Defina ou atualize o professor regente responsável por esta turma.",
-        `<form id="hub-teacher-form" class="form-grid">
-          <label>Professor regente
-            <select name="teacher_id">
-              <option value="">Não definido</option>
-              ${teachers.map(t => `<option value="${escapeHtml(t.id)}"${t.id === cls.teacher_id ? " selected" : ""}>${escapeHtml(t.full_name || formatCpf(t.cpf) || "Professor")}</option>`).join("")}
-            </select>
-          </label>
-          <button type="submit" class="primary">Salvar professor</button>
-        </form>`
-      );
-      $("hub-teacher-form")?.addEventListener("submit", async e => {
-        e.preventDefault();
-        if (!supabase) return;
-        const teacherId = formObject(e.target).teacher_id || null;
-        const { error } = await supabase.from("classes").update({ teacher_id: teacherId }).eq("id", cls.id);
-        if (error) {
-          notice(`Erro ao atualizar professor (${formatSupabaseError(error)}).`, true);
-          return;
-        }
-        notice("Professor regente atualizado.");
-        await loadAll();
-        renderClassDetailHub();
-      });
-      break;
-    }
-
-    case "gerenciar_monitores": {
-      const schoolMonitors = cachedMonitors.filter(m => !m.school_id || m.school_id === cls.school_id);
-      openClassHubTool(
-        "Gerenciar Monitores",
-        "Monitores de atividades complementares vinculados à unidade.",
-        `<div class="table-wrap"><table><thead><tr><th>Monitor</th><th>Atividade</th><th>Etapa</th><th>CH Semanal</th></tr></thead><tbody>${
-          schoolMonitors.map(m => `<tr><td>${escapeHtml(m.monitor_name)}</td><td>${escapeHtml(m.subject)}</td><td>${escapeHtml(m.stage)}</td><td>${escapeHtml(String(m.weekly_hours))}h/sem</td></tr>`).join("") ||
-          '<tr><td colspan="4">Nenhum monitor cadastrado para esta unidade.</td></tr>'
-        }</tbody></table></div>`
-      );
-      break;
-    }
-
-    case "sorteio": {
-      openClassHubTool(
-        "Sorteio Eletrônico da Turma",
-        "Sorteie aleatoriamente um estudante entre os alunos vinculados à turma.",
-        `<div class="inline-controls">
-          <button type="button" id="hub-run-raffle" class="primary">Sortear aluno agora</button>
-          <span id="hub-raffle-result" class="small" style="font-weight:700;"></span>
-        </div>`
-      );
-      $("hub-run-raffle")?.addEventListener("click", () => {
-        if (!enrolled.length) {
-          if ($("hub-raffle-result")) $("hub-raffle-result").textContent = "Nenhum aluno na turma para sorteio.";
-          return;
-        }
-        const picked = enrolled[Math.floor(Math.random() * enrolled.length)];
-        if ($("hub-raffle-result")) {
-          $("hub-raffle-result").textContent = `Sorteado(a): ${picked.fullName} (Cód. ${picked.codeNum})`;
-        }
-      });
-      break;
-    }
-
-    case "diario": {
-      go("diario");
-      if ($("diary-class")) $("diary-class").value = cls.id;
-      if ($("attendance-class")) $("attendance-class").value = cls.id;
-      break;
-    }
-
-    case "justificar_ausencia": {
-      openClassHubTool(
-        "Justificar Ausência de Aluno",
-        "Registre uma justificativa de falta para o estudante da turma.",
-        `<form id="hub-justification-form" class="form-grid">
-          <label>Aluno *
-            <select name="student_name" required>
-              ${enrolled.map(s => `<option value="${escapeHtml(s.fullName)}">${escapeHtml(s.fullName)}</option>`).join("")}
-            </select>
-          </label>
-          <label>Data da ausência *<input type="date" name="date" value="${escapeHtml(getTodayIso())}" required></label>
-          <label>Motivo / Atestado *<input type="text" name="reason" required placeholder="Ex.: Consulta médica"></label>
-          <button type="submit" class="primary">Registrar justificativa</button>
-        </form>`
-      );
-      $("hub-justification-form")?.addEventListener("submit", e => {
-        e.preventDefault();
-        const data = formObject(e.target);
-        record.justifications = [
-          { id: `just-${Date.now()}`, ...data, createdAt: getTodayIso() },
-          ...(record.justifications || [])
-        ];
-        saveClassHubMeta();
-        notice("Justificativa registrada para a turma.");
-        executeClassHubAction("justificativas_registradas");
-      });
-      break;
-    }
-
-    case "justificativas_registradas": {
-      openClassHubTool(
-        "Justificativas Registradas",
-        "Histórico de justificativas de ausência lançadas nesta turma.",
-        `<div class="table-wrap"><table><thead><tr><th>Data</th><th>Aluno</th><th>Motivo</th></tr></thead><tbody>${
-          (record.justifications || []).map(j => `<tr><td>${escapeHtml(formatBrDate(j.date))}</td><td><strong>${escapeHtml(j.student_name)}</strong></td><td>${escapeHtml(j.reason)}</td></tr>`).join("") ||
-          '<tr><td colspan="3">Nenhuma justificativa registrada nesta turma.</td></tr>'
-        }</tbody></table></div>`
-      );
-      break;
-    }
-
-    case "pareceres": {
-      openClassHubTool(
-        "Pareceres Descritivos da Turma",
-        "Registre e acompanhe pareceres pedagógicos dos estudantes.",
-        `<form id="hub-opinion-form" class="form-grid" style="margin-bottom:12px;">
-          <label>Aluno *
-            <select name="student_name" required>
-              ${enrolled.map(s => `<option value="${escapeHtml(s.fullName)}">${escapeHtml(s.fullName)}</option>`).join("")}
-            </select>
-          </label>
-          <label style="grid-column:1 / -1;">Parecer descritivo *<input type="text" name="text" required placeholder="Desenvolvimento, aprendizagem e acompanhamento"></label>
-          <button type="submit" class="primary">Salvar parecer</button>
-        </form>
-        <div class="table-wrap"><table><thead><tr><th>Data</th><th>Aluno</th><th>Parecer</th></tr></thead><tbody>${
-          (record.opinions || []).map(o => `<tr><td>${escapeHtml(formatBrDate(o.date))}</td><td><strong>${escapeHtml(o.student_name)}</strong></td><td>${escapeHtml(o.text)}</td></tr>`).join("") ||
-          '<tr><td colspan="3">Nenhum parecer registrado nesta turma.</td></tr>'
-        }</tbody></table></div>`
-      );
-      $("hub-opinion-form")?.addEventListener("submit", e => {
-        e.preventDefault();
-        const data = formObject(e.target);
-        record.opinions = [
-          { id: `op-${Date.now()}`, student_name: data.student_name, text: data.text, date: getTodayIso() },
-          ...(record.opinions || [])
-        ];
-        saveClassHubMeta();
-        notice("Parecer salvo.");
-        executeClassHubAction("pareceres");
-      });
-      break;
-    }
-
-    case "boletins": {
-      openClassHubTool(
-        "Boletins da Turma",
-        "Resumo consolidado dos estudantes enturmados e situação de matrícula.",
-        `<div class="table-wrap"><table><thead><tr><th>Aluno</th><th>CPF</th><th>PcD</th><th>Situação</th></tr></thead><tbody>${
-          enrolled.map(s => `<tr><td><strong>${escapeHtml(s.fullName)}</strong></td><td>${escapeHtml(formatCpf(s.cpf))}</td><td>${s.isPcd ? "Sim" : "Não"}</td><td>${escapeHtml(s.status)}</td></tr>`).join("") ||
-          '<tr><td colspan="4">Nenhum aluno matriculado.</td></tr>'
-        }</tbody></table></div>`
-      );
-      break;
-    }
-
-    case "grade_horarios": {
-      openClassHubTool(
-        "Grade de Horários da Turma",
-        "Organização semanal de horários e componentes.",
-        `<div class="table-wrap"><table><thead><tr><th>Dia</th><th>Horário</th><th>Componente</th></tr></thead><tbody>${
-          (record.schedule || []).map(row => `<tr><td>${escapeHtml(row.day)}</td><td>${escapeHtml(row.slot)}</td><td><strong>${escapeHtml(row.subject)}</strong></td></tr>`).join("")
-        }</tbody></table></div>`
-      );
-      break;
-    }
-
-    case "notas_alfa": {
-      openClassHubTool(
-        "Notas / Conceito ALFA.",
-        "Acompanhamento de conceitos/avaliações por estudante na turma.",
-        `<form id="hub-grade-form" class="form-grid" style="margin-bottom:12px;">
-          <label>Aluno *
-            <select name="student_name" required>
-              ${enrolled.map(s => `<option value="${escapeHtml(s.fullName)}">${escapeHtml(s.fullName)}</option>`).join("")}
-            </select>
-          </label>
-          <label>Conceito / Nota *<input type="text" name="concept" required placeholder="Ex.: Em desenvolvimento / MB / 9.0"></label>
-          <button type="submit" class="primary">Registrar conceito/nota</button>
-        </form>
-        <div class="table-wrap"><table><thead><tr><th>Aluno</th><th>Conceito / Nota</th><th>Data</th></tr></thead><tbody>${
-          (record.grades || []).map(g => `<tr><td><strong>${escapeHtml(g.student_name)}</strong></td><td>${escapeHtml(g.concept)}</td><td>${escapeHtml(formatBrDate(g.date))}</td></tr>`).join("") ||
-          '<tr><td colspan="3">Nenhum conceito/nota registrado nesta turma.</td></tr>'
-        }</tbody></table></div>`
-      );
-      $("hub-grade-form")?.addEventListener("submit", e => {
-        e.preventDefault();
-        const data = formObject(e.target);
-        record.grades = [
-          { id: `gr-${Date.now()}`, student_name: data.student_name, concept: data.concept, date: getTodayIso() },
-          ...(record.grades || [])
-        ];
-        saveClassHubMeta();
-        notice("Conceito/nota registrado.");
-        executeClassHubAction("notas_alfa");
-      });
-      break;
-    }
-  }
-}
-
-$("class-hub-back-btn")?.addEventListener("click", () => {
-  activeHubClassId = null;
-  go("turmas");
-  setClassesPageMode("default", null);
-});
-
-$("class-hub-toggle-disciplines")?.addEventListener("click", () => {
-  $("class-hub-disciplines-content")?.classList.toggle("hidden");
-});
-
-$("class-hub-close-tool")?.addEventListener("click", () => {
-  $("class-hub-tool-panel")?.classList.add("hidden");
-});
-
-$("class-hub-page-size")?.addEventListener("change", renderClassDetailHub);
-$("class-hub-search")?.addEventListener("input", renderClassDetailHub);
-
-document.querySelectorAll("[data-class-hub-action]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    executeClassHubAction(btn.dataset.classHubAction);
-  });
-});
-
-$("class-hub-students-body")?.addEventListener("click", async e => {
-  if (!activeHubClassId) return;
-  const cls = getScopedClasses().find(c => c.id === activeHubClassId) || cachedClasses.find(c => c.id === activeHubClassId);
-  if (!cls) return;
-  const enrolled = getClassHubEnrolledDetails(cls.id);
-
-  const excBtn = e.target.closest("[data-hub-exc-matricula]");
-  if (excBtn) {
-    const enrollmentId = excBtn.dataset.hubExcMatricula;
-    const studentName = excBtn.dataset.hubStudentName;
-    if (!window.confirm(`Deseja cancelar/excluir a matrícula de "${studentName}" nesta turma?`)) return;
-    if (supabase && enrollmentId) {
-      const { error } = await supabase.from("enrollments").delete().eq("id", enrollmentId);
-      if (error) {
-        notice(`Erro ao remover matrícula (${formatSupabaseError(error)}).`, true);
-        return;
-      }
-      notice("Matrícula removida da turma.");
-      await loadAll();
-      renderClassDetailHub();
-    }
-    return;
-  }
-
-  const gerBtn = e.target.closest("[data-hub-gerenciar-mat]");
-  if (gerBtn) {
-    const enrollmentId = gerBtn.dataset.hubGerenciarMat;
-    const item = enrolled.find(x => x.enrollmentId === enrollmentId);
-    if (!item) return;
-    openClassHubTool(
-      `Gerenciar Matrícula — ${item.fullName}`,
-      `Código da matrícula: ${item.enrollCode} · Ano letivo: ${item.schoolYear}`,
-      `<form id="hub-update-enrollment-form" class="form-grid">
-        <label>Status da matrícula
-          <select name="status">
-            <option value="ativa"${item.status === "ativa" ? " selected" : ""}>Ativa</option>
-            <option value="transferida"${item.status === "transferida" ? " selected" : ""}>Transferida</option>
-            <option value="cancelada"${item.status === "cancelada" ? " selected" : ""}>Cancelada</option>
-          </select>
-        </label>
-        <label>Transporte escolar
-          <select name="uses_school_transport">
-            <option value="false"${!item.usesTransport ? " selected" : ""}>Não</option>
-            <option value="true"${item.usesTransport ? " selected" : ""}>Sim</option>
-          </select>
-        </label>
-        <button type="submit" class="primary">Salvar matrícula</button>
-      </form>`
-    );
-    $("hub-update-enrollment-form")?.addEventListener("submit", async ev => {
-      ev.preventDefault();
-      if (!supabase) return;
-      const upd = formObject(ev.target);
-      const { error } = await supabase
-        .from("enrollments")
-        .update({
-          status: upd.status,
-          uses_school_transport: upd.uses_school_transport === "true"
-        })
-        .eq("id", enrollmentId);
-      if (error) {
-        notice(`Erro ao atualizar matrícula (${formatSupabaseError(error)}).`, true);
-        return;
-      }
-      notice("Matrícula atualizada com sucesso.");
-      await loadAll();
-      renderClassDetailHub();
-    });
-    return;
-  }
-
-  const fichaBtn = e.target.closest("[data-hub-ficha]");
-  if (fichaBtn) {
-    const studentId = fichaBtn.dataset.hubFicha;
-    const item = enrolled.find(x => x.studentId === studentId);
-    if (!item) return;
-    openClassHubTool(
-      `Ficha do Estudante — ${item.fullName}`,
-      `Cód. ${item.codeNum} · INEP ${item.inepNum}`,
-      `<div class="form-grid">
-        <div><strong>Nome:</strong> ${escapeHtml(item.fullName)}</div>
-        <div><strong>CPF:</strong> ${escapeHtml(formatCpf(item.cpf))}</div>
-        <div><strong>Nascimento:</strong> ${escapeHtml(item.birthDate ? formatBrDate(item.birthDate) : "—")}</div>
-        <div><strong>Responsável:</strong> ${escapeHtml(item.guardianName || "—")} (${escapeHtml(item.guardianPhone || "—")})</div>
-        <div><strong>PcD:</strong> ${item.isPcd ? "Sim" : "Não"}</div>
-        <div><strong>Data da Matrícula:</strong> ${escapeHtml(formatBrDate(item.enrollmentDate))}</div>
-      </div>
-      <div style="margin-top:12px;"><button type="button" class="secondary small" onclick="window.print()">Imprimir Ficha</button></div>`
-    );
-    return;
-  }
-
-  const saudeBtn = e.target.closest("[data-hub-saude]");
-  if (saudeBtn) {
-    const studentId = saudeBtn.dataset.hubSaude;
-    const item = enrolled.find(x => x.studentId === studentId);
-    if (!item) return;
-    openClassHubTool(
-      `Informe de Saúde — ${item.fullName}`,
-      `Estudante PcD: ${item.isPcd ? "Sim" : "Não"}`,
-      `<p class="small"><strong>Observações de saúde / pedagógicas:</strong> ${escapeHtml(item.notes || "Nenhuma observação de saúde registrada.")}</p>`
-    );
-  }
-});
