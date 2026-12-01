@@ -645,10 +645,13 @@ function resetAppStateOnSignOut() {
   activeLessonDetailSchoolId = null;
   activeCensusModuleKey = null;
   activeDraftSchoolModuleKey = null;
+  activeEditingClassId = null;
 
   setSidebarStudentDropdownOpen(false);
   setSidebarTurmasDropdownOpen(false);
   $("edit-student-box")?.classList.add("hidden");
+  $("edit-class-modal")?.classList.add("hidden");
+  $("edit-class-box")?.classList.add("hidden");
   $("school-census-module-editor")?.classList.add("hidden");
   $("census-module-editor")?.classList.add("hidden");
   $("sec-lessons-school-detail")?.classList.add("hidden");
