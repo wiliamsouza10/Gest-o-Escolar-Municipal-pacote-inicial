@@ -596,6 +596,26 @@ function setSidebarStudentDropdownOpen(open) {
   toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
+function setFocusedClassSidebarVisibility(hideSidebar) {
+  const shouldHide = Boolean(hideSidebar && isSchoolUnitProfile());
+  const sidebarEl = document.querySelector("#app-view .sidebar");
+  const topbarControls = document.querySelector("#app-view .topbar .inline-controls");
+  const topbarSecure = document.querySelector("#app-view .topbar .secure");
+
+  if (sidebarEl) {
+    sidebarEl.classList.toggle("hidden", shouldHide);
+    sidebarEl.style.setProperty("display", shouldHide ? "none" : "", shouldHide ? "important" : "");
+    sidebarEl.setAttribute("aria-hidden", shouldHide ? "true" : "false");
+  }
+
+  if (topbarControls) {
+    topbarControls.classList.toggle("hidden", shouldHide);
+  }
+  if (topbarSecure) {
+    topbarSecure.classList.toggle("hidden", shouldHide);
+  }
+}
+
 function setAuthViewVisibility(isAuthenticated) {
   const loggedIn = Boolean(isAuthenticated);
   document.documentElement.classList.toggle("auth-logged-out", !loggedIn);
@@ -612,6 +632,9 @@ function setAuthViewVisibility(isAuthenticated) {
     appEl.classList.toggle("hidden", !loggedIn);
     appEl.style.setProperty("display", !loggedIn ? "none" : "", !loggedIn ? "important" : "");
     appEl.setAttribute("aria-hidden", !loggedIn ? "true" : "false");
+  }
+  if (!loggedIn) {
+    setFocusedClassSidebarVisibility(false);
   }
   window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -635,13 +658,16 @@ function resetAppStateOnSignOut() {
   activeLessonDetailSchoolId = null;
   activeCensusModuleKey = null;
   activeDraftSchoolModuleKey = null;
+  activeInspectClassId = null;
 
   setSidebarStudentDropdownOpen(false);
+  setFocusedClassSidebarVisibility(false);
   $("edit-student-box")?.classList.add("hidden");
   $("school-census-module-editor")?.classList.add("hidden");
   $("census-module-editor")?.classList.add("hidden");
   $("sec-lessons-school-detail")?.classList.add("hidden");
   $("curriculum-upload-preview-box")?.classList.add("hidden");
+  $("school-class-students-panel")?.classList.add("hidden");
   $("notice")?.classList.add("hidden");
 
   setAuthViewVisibility(false);
@@ -723,6 +749,7 @@ function showApp(profile, user) {
   });
 
   setSidebarStudentDropdownOpen(false);
+  setFocusedClassSidebarVisibility(false);
 
   if (!isSecretaria() && !isProprietario() && !profile.school_id) {
     notice("Seu perfil ainda não possui uma escola vinculada na tabela de perfis. Solicite à Secretaria de Educação o vínculo da unidade.", true);
@@ -764,6 +791,12 @@ function go(page) {
   if (page === "censo" && !canAccessCensus()) {
     notice("O Censo Escolar é gerenciado diretamente por Secretário escolar e Gestor escolar na unidade vinculada.", true);
     page = "inicio";
+  }
+
+  if (page !== "turmas" && activeInspectClassId) {
+    setClassesPageMode("default", null);
+  } else if (page !== "turmas") {
+    setFocusedClassSidebarVisibility(false);
   }
 
   document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
@@ -1630,6 +1663,7 @@ function setClassesPageMode(mode = "default", classId = null) {
       return;
     }
 
+    setFocusedClassSidebarVisibility(true);
     if (createPanel) createPanel.classList.add("hidden");
     if (listPanel) listPanel.classList.add("hidden");
     detailPanel.classList.remove("hidden");
@@ -1686,6 +1720,7 @@ function setClassesPageMode(mode = "default", classId = null) {
   }
 
   activeInspectClassId = null;
+  setFocusedClassSidebarVisibility(false);
   detailPanel.classList.add("hidden");
   detailPanel.innerHTML = "";
   if (createPanel) createPanel.classList.remove("hidden");
@@ -2220,6 +2255,9 @@ function applySchoolScope() {
   if (canManageClassesAndEnrollments()) {
     renderClasses(scopedClasses);
     renderEnrollments(scopedEnrollments);
+    if (activeInspectClassId) {
+      setClassesPageMode("students-only", activeInspectClassId);
+    }
   }
   fillSelects(scopedStudents, scopedClasses);
   renderUsers();
