@@ -1575,6 +1575,8 @@ function getActiveStudentCountForClass(classId) {
 }
 
 let activeInspectClassId = null;
+let activeTurmaTab = "inicio";
+let lastDrawnStudent = null;
 
 function getEnrolledStudentsForClass(classId) {
   if (!classId) return [];
@@ -1598,6 +1600,7 @@ function getEnrolledStudentsForClass(classId) {
       is_pcd: isPcdStudent(stu),
       guardian_name: stu.guardian_name || "",
       guardian_phone: stu.guardian_phone || "",
+      enrollment_id: en.id || "",
       enrollment_status: en.status || "ativa",
       school_year: en.school_year || ""
     });
@@ -1606,53 +1609,270 @@ function getEnrolledStudentsForClass(classId) {
   return list.sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR"));
 }
 
-function setClassesPageMode(mode = "default", classId = null) {
-  const pageClasses = $("page-turmas");
-  if (!pageClasses) return;
+function setTurmaConfigActiveTab(tabKey) {
+  activeTurmaTab = tabKey || "inicio";
+  document.querySelectorAll("#turma-config-menu .turma-config-item").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.turmaTab === activeTurmaTab);
+  });
+}
 
-  const panels = Array.from(pageClasses.querySelectorAll(":scope > .panel"));
-  const createPanel = panels[0] || null;
-  const listPanel = panels[1] || null;
-  let detailPanel = $("school-class-students-panel");
+function renderTurmaSelectedTabContent(cls) {
+  const container = $("turma-selected-content");
+  if (!container || !cls) return;
 
-  if (!detailPanel) {
-    detailPanel = document.createElement("div");
-    detailPanel.id = "school-class-students-panel";
-    detailPanel.className = "panel hidden";
-    pageClasses.appendChild(detailPanel);
+  const enrolledStudents = getEnrolledStudentsForClass(cls.id);
+  const tipo = isAeeClass(cls) ? "AEE" : "Regular";
+  const schoolName = cls.schools?.name || cachedSchools.find(s => s.id === cls.school_id)?.name || "—";
+  const regentTeacher = cachedProfiles.find(p => p.id === cls.teacher_id);
+  const regentName = regentTeacher?.full_name || formatCpf(regentTeacher?.cpf) || "Não definido";
+  const classTeachers = getScopedTeachers(cls.school_id);
+  const classMonitors = cachedMonitors.filter(m => !m.school_id || m.school_id === cls.school_id);
+  const classDisplayId = cls.class_code || cls.id;
+
+  if ($("turma-selected-id")) {
+    $("turma-selected-id").textContent = classDisplayId;
   }
 
-  if (mode === "students-only" && isSchoolUnitProfile() && classId) {
-    activeInspectClassId = classId;
-    const cls = getScopedClasses().find(c => c.id === classId) || cachedClasses.find(c => c.id === classId);
-    if (!cls) {
-      setClassesPageMode("default", null);
-      return;
-    }
+  if (activeTurmaTab === "censo") {
+    const validStudentsCount = enrolledStudents.filter(s => s.full_name && s.birth_date).length;
+    const pcdCount = enrolledStudents.filter(s => s.is_pcd).length;
+    container.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Censo · ${escapeHtml(cls.name || "Turma")}</h3>
+            <p class="muted small">Indicadores censitários consolidados da turma no ano letivo ${escapeHtml(String(cls.school_year || "—"))}.</p>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat"><span>ID da Turma</span><strong>${escapeHtml(String(classDisplayId))}</strong><small>Código identificador</small></div>
+          <div class="stat"><span>Alunos enturmados</span><strong>${formatCount(enrolledStudents.length)}</strong><small>Capacidade: ${formatCount(cls.max_students || 30)}</small></div>
+          <div class="stat"><span>Dados completos</span><strong>${formatCount(validStudentsCount)}</strong><small>Nome e nascimento</small></div>
+          <div class="stat"><span>Estudantes PcD</span><strong>${formatCount(pcdCount)}</strong><small>Atendimento inclusivo</small></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Etapa</th>
+                <th>Modalidade</th>
+                <th>Atendimento AEE</th>
+                <th>Turno / Horário</th>
+                <th>Unidade Escolar</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>${escapeHtml(cls.grade_level || "—")}</td>
+                <td>${escapeHtml(cls.modality || "Regular")}</td>
+                <td>${escapeHtml(tipo)}</td>
+                <td>${escapeHtml([cls.shift, formatSchedule(cls.start_time, cls.end_time)].filter(Boolean).join(" · ") || "—")}</td>
+                <td>${escapeHtml(schoolName)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    return;
+  }
 
-    if (createPanel) createPanel.classList.add("hidden");
-    if (listPanel) listPanel.classList.add("hidden");
-    detailPanel.classList.remove("hidden");
+  if (activeTurmaTab === "alunos") {
+    container.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Gerenciar Alunos · ${escapeHtml(cls.name || "Turma")}</h3>
+            <p class="muted small">${formatCount(enrolledStudents.length)} aluno(s) vinculado(s) a esta turma · ID ${escapeHtml(String(classDisplayId))}.</p>
+          </div>
+          <button type="button" class="secondary small" id="turma-go-matriculas">Nova enturmação</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Aluno</th>
+                <th>CPF</th>
+                <th>Nascimento</th>
+                <th>PcD</th>
+                <th>Responsável</th>
+                <th>Situação</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${enrolledStudents.map(st => `<tr>
+                <td><strong>${escapeHtml(st.full_name)}</strong></td>
+                <td>${escapeHtml(formatCpf(st.cpf))}</td>
+                <td>${escapeHtml(st.birth_date ? formatBrDate(st.birth_date) : "—")}</td>
+                <td>${st.is_pcd ? "Sim" : "Não"}</td>
+                <td>${escapeHtml(st.guardian_name || "—")}</td>
+                <td>${escapeHtml(st.enrollment_status === "ativa" ? "Ativa" : (st.enrollment_status || "Ativa"))}</td>
+                <td>
+                  ${st.enrollment_id && st.enrollment_status === "ativa"
+                    ? `<button type="button" class="secondary small" data-remove-class-enrollment="${escapeHtml(st.enrollment_id)}" data-student-name="${escapeHtml(st.full_name)}">Desenturmar</button>`
+                    : `<span class="muted small">—</span>`}
+                </td>
+              </tr>`).join("") || '<tr><td colspan="7">Nenhum aluno matriculado nesta turma.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
 
-    const enrolledStudents = getEnrolledStudentsForClass(cls.id);
-    const tipo = isAeeClass(cls) ? "AEE" : "Regular";
-    const classTitle = [
-      cls.class_code ? `[${cls.class_code}]` : "",
-      cls.name || "Turma",
-      cls.class_complement ? `(${cls.class_complement})` : ""
-    ].filter(Boolean).join(" ");
-    const metaLine = [cls.grade_level, cls.shift, tipo, cls.school_year ? `Ano ${cls.school_year}` : ""]
-      .filter(Boolean)
-      .join(" · ");
+    $("turma-go-matriculas")?.addEventListener("click", () => go("matriculas"));
 
-    detailPanel.innerHTML = `
+    container.querySelectorAll("[data-remove-class-enrollment]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        if (!supabase) return;
+        const enrollmentId = btn.dataset.removeClassEnrollment;
+        const studentName = btn.dataset.studentName || "o aluno";
+        if (!window.confirm(`Desenturmar "${studentName}" desta turma?`)) return;
+        btn.disabled = true;
+        try {
+          const { error } = await supabase
+            .from("enrollments")
+            .update({ status: "cancelada" })
+            .eq("id", enrollmentId);
+          if (error) throw error;
+          notice(`Aluno "${studentName}" removido da turma.`);
+          await loadAll();
+          const refreshed = cachedClasses.find(c => c.id === cls.id) || cls;
+          renderTurmaSelectedTabContent(refreshed);
+        } catch (err) {
+          notice(`Não foi possível desenturmar (${formatSupabaseError(err)}).`, true);
+          btn.disabled = false;
+        }
+      });
+    });
+    return;
+  }
+
+  if (activeTurmaTab === "professores") {
+    container.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Gerenciar Professores · ${escapeHtml(cls.name || "Turma")}</h3>
+            <p class="muted small">Professor regente atual: <strong>${escapeHtml(regentName)}</strong>.</p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>Professor regente da turma
+            <select id="turma-detail-teacher-select">
+              <option value="">Não definido</option>
+              ${classTeachers.map(t => `<option value="${escapeHtml(t.id)}"${t.id === cls.teacher_id ? " selected" : ""}>${escapeHtml(t.full_name || formatCpf(t.cpf) || "Professor")}</option>`).join("")}
+            </select>
+          </label>
+          <button type="button" class="primary" id="turma-detail-save-teacher">Salvar professor</button>
+        </div>
+      </div>
+    `;
+
+    $("turma-detail-save-teacher")?.addEventListener("click", async () => {
+      if (!supabase) return;
+      const chosenTeacherId = $("turma-detail-teacher-select")?.value || null;
+      const saveBtn = $("turma-detail-save-teacher");
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const { error } = await supabase
+          .from("classes")
+          .update({ teacher_id: chosenTeacherId })
+          .eq("id", cls.id);
+        if (error) throw error;
+        notice("Professor da turma atualizado com sucesso.");
+        await loadAll();
+        const refreshed = cachedClasses.find(c => c.id === cls.id) || { ...cls, teacher_id: chosenTeacherId };
+        renderTurmaSelectedTabContent(refreshed);
+      } catch (err) {
+        notice(`Não foi possível atualizar o professor (${formatSupabaseError(err)}).`, true);
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+    return;
+  }
+
+  if (activeTurmaTab === "monitores") {
+    container.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Gerenciar Monitores · ${escapeHtml(cls.name || "Turma")}</h3>
+            <p class="muted small">Monitores de atividades complementares vinculados à unidade escolar.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Monitor</th>
+                <th>Atividade</th>
+                <th>Etapa</th>
+                <th>Carga Horária</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${classMonitors.map(m => `<tr>
+                <td><strong>${escapeHtml(m.monitor_name || "—")}</strong></td>
+                <td>${escapeHtml(m.subject || "—")}</td>
+                <td>${escapeHtml(m.stage || "—")}</td>
+                <td>${escapeHtml(String(m.weekly_hours || 0))}h/sem</td>
+              </tr>`).join("") || '<tr><td colspan="4">Nenhum monitor cadastrado para esta unidade escolar.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (activeTurmaTab === "sorteio") {
+    const drawnHtml = lastDrawnStudent
+      ? `<div class="turma-draw-result">
+          <span class="muted small">Aluno sorteado</span>
+          <strong>${escapeHtml(lastDrawnStudent.full_name)}</strong>
+          <span class="tiny">${escapeHtml(lastDrawnStudent.is_pcd ? "Estudante PcD" : "Estudante")}</span>
+        </div>`
+      : `<p class="muted small">Clique em "Sortear aluno" para realizar um sorteio eletrônico entre os ${formatCount(enrolledStudents.length)} aluno(s) da turma.</p>`;
+
+    container.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Sorteio Eletrônico · ${escapeHtml(cls.name || "Turma")}</h3>
+            <p class="muted small">Seleção aleatória de estudantes matriculados na turma.</p>
+          </div>
+          <button type="button" class="primary" id="turma-run-draw-btn"${enrolledStudents.length ? "" : " disabled"}>Sortear aluno</button>
+        </div>
+        ${drawnHtml}
+      </div>
+    `;
+
+    $("turma-run-draw-btn")?.addEventListener("click", () => {
+      if (!enrolledStudents.length) return;
+      const idx = Math.floor(Math.random() * enrolledStudents.length);
+      lastDrawnStudent = enrolledStudents[idx];
+      renderTurmaSelectedTabContent(cls);
+    });
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="panel">
       <div class="panel-head">
         <div>
-          <h3>Alunos matriculados — ${escapeHtml(classTitle)}</h3>
-          <p class="muted small">${escapeHtml(metaLine)} · ${formatCount(enrolledStudents.length)} aluno(s) matriculado(s)</p>
+          <h3>${escapeHtml(cls.name || "Turma")}</h3>
+          <p class="muted small">${escapeHtml([cls.grade_level, cls.shift, tipo, cls.school_year ? `Ano ${cls.school_year}` : ""].filter(Boolean).join(" · "))}</p>
         </div>
-        <button type="button" id="back-to-school-classes-list" class="secondary small">Voltar para turmas</button>
       </div>
+
+      <div class="stats">
+        <div class="stat"><span>ID da Turma</span><strong>${escapeHtml(String(classDisplayId))}</strong><small>Identificador</small></div>
+        <div class="stat"><span>Alunos matriculados</span><strong>${formatCount(enrolledStudents.length)}</strong><small>Turma ativa</small></div>
+        <div class="stat"><span>Professor regente</span><strong>${escapeHtml(regentName)}</strong><small>${escapeHtml(schoolName)}</small></div>
+      </div>
+
       <div class="table-wrap">
         <table>
           <thead>
@@ -1677,29 +1897,57 @@ function setClassesPageMode(mode = "default", classId = null) {
           </tbody>
         </table>
       </div>
-    `;
+    </div>
+  `;
+}
 
-    $("back-to-school-classes-list")?.addEventListener("click", () => {
+function setClassesPageMode(mode = "default", classId = null) {
+  const listModeEl = $("turmas-list-mode");
+  const detailViewEl = $("turma-selecionada-view");
+  if (!listModeEl || !detailViewEl) return;
+
+  if (mode === "students-only" && classId) {
+    const cls = getScopedClasses().find(c => c.id === classId) || cachedClasses.find(c => c.id === classId);
+    if (!cls) {
       setClassesPageMode("default", null);
-    });
+      return;
+    }
+    activeInspectClassId = cls.id;
+    lastDrawnStudent = null;
+    listModeEl.classList.add("hidden");
+    detailViewEl.classList.remove("hidden");
+    setTurmaConfigActiveTab("inicio");
+    renderTurmaSelectedTabContent(cls);
     return;
   }
 
   activeInspectClassId = null;
-  detailPanel.classList.add("hidden");
-  detailPanel.innerHTML = "";
-  if (createPanel) createPanel.classList.remove("hidden");
-  if (listPanel) listPanel.classList.remove("hidden");
+  lastDrawnStudent = null;
+  detailViewEl.classList.add("hidden");
+  listModeEl.classList.remove("hidden");
 }
 
 function openClassStudentsView(classId) {
-  if (!isSchoolUnitProfile() || !classId) {
+  if (!classId) {
     go("turmas");
     return;
   }
   go("turmas");
   setClassesPageMode("students-only", classId);
 }
+
+$("turma-back-btn")?.addEventListener("click", () => {
+  setClassesPageMode("default", null);
+});
+
+$("turma-config-menu")?.addEventListener("click", e => {
+  const btn = e.target.closest("[data-turma-tab]");
+  if (!btn || !activeInspectClassId) return;
+  const cls = getScopedClasses().find(c => c.id === activeInspectClassId) || cachedClasses.find(c => c.id === activeInspectClassId);
+  if (!cls) return;
+  setTurmaConfigActiveTab(btn.dataset.turmaTab);
+  renderTurmaSelectedTabContent(cls);
+});
 
 function renderSchoolClassesQuickSpace(scopedClasses = getScopedClasses()) {
   const standardGrid = $("standard-quick-grid");
@@ -3142,7 +3390,7 @@ function renderClasses(rows = getScopedClasses()) {
         </select>`
       : escapeHtml(teacherLabel);
 
-    return `<tr>
+    return `<tr data-class-id="${escapeHtml(c.id)}" style="cursor:pointer;">
       <td>${escapeHtml(c.class_code || "—")}</td>
       <td>${escapeHtml(c.name)}</td>
       <td>${escapeHtml(c.class_complement || "—")}</td>
@@ -3157,6 +3405,13 @@ function renderClasses(rows = getScopedClasses()) {
     </tr>`;
   }).join("") || '<tr><td colspan="11">Nenhuma turma cadastrada.</td></tr>';
 }
+
+$("classes-body")?.addEventListener("click", e => {
+  if (e.target.closest("select, button, input, label")) return;
+  const row = e.target.closest("tr[data-class-id]");
+  if (!row) return;
+  openClassStudentsView(row.dataset.classId);
+});
 
 $("classes-body")?.addEventListener("change", async e => {
   const select = e.target.closest("[data-assign-teacher]");
