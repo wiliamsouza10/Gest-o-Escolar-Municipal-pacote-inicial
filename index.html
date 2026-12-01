@@ -1046,119 +1046,90 @@
 
       <!-- PÁGINA: TURMAS -->
       <section id="page-turmas" class="page hidden">
-        <div id="turmas-list-mode">
-          <div class="panel">
-            <div class="panel-head">
-              <div>
-                <h3>Criar turma</h3>
-                <p class="muted small">Cadastre turmas regulares ou de Atendimento Educacional Especializado (AEE).</p>
-              </div>
-            </div>
-            <form id="class-form" class="form-grid">
-              <label>Nome da turma *<input type="text" name="name" required placeholder="Ex.: 1º Ano A"></label>
-              <label>Complemento<input type="text" name="class_complement" placeholder="Ex.: Sala 02 / Anexo"></label>
-              <label>Etapa de ensino *
-                <select name="grade_level" required>
-                  <option value="">Selecione</option>
-                  <option value="Educação Infantil - Creche">Educação Infantil - Creche</option>
-                  <option value="Educação Infantil - Pré-escola">Educação Infantil - Pré-escola</option>
-                  <option value="1º Ano - Fundamental I">1º Ano - Fundamental I</option>
-                  <option value="2º Ano - Fundamental I">2º Ano - Fundamental I</option>
-                  <option value="3º Ano - Fundamental I">3º Ano - Fundamental I</option>
-                  <option value="4º Ano - Fundamental I">4º Ano - Fundamental I</option>
-                  <option value="5º Ano - Fundamental I">5º Ano - Fundamental I</option>
-                  <option value="6º Ano - Fundamental II">6º Ano - Fundamental II</option>
-                  <option value="7º Ano - Fundamental II">7º Ano - Fundamental II</option>
-                  <option value="8º Ano - Fundamental II">8º Ano - Fundamental II</option>
-                  <option value="9º Ano - Fundamental II">9º Ano - Fundamental II</option>
-                  <option value="EJA - Educação de Jovens e Adultos">EJA - Educação de Jovens e Adultos</option>
-                  <option value="AEE - Atendimento Educacional Especializado">AEE - Atendimento Educacional Especializado</option>
-                </select>
-              </label>
-              <label>Modalidade
-                <select name="modality">
-                  <option value="Regular">Regular</option>
-                  <option value="Educação Especial">Educação Especial</option>
-                  <option value="EJA">EJA</option>
-                </select>
-              </label>
-              <label>Atendimento AEE?
-                <select name="aee_service">
-                  <option value="Não">Não</option>
-                  <option value="Sim">Sim</option>
-                </select>
-              </label>
-              <label>Turno
-                <select name="shift">
-                  <option value="Matutino">Matutino</option>
-                  <option value="Vespertino">Vespertino</option>
-                  <option value="Noturno">Noturno</option>
-                  <option value="Integral">Integral</option>
-                </select>
-              </label>
-              <label>Horário início<input type="time" name="start_time"></label>
-              <label>Horário término<input type="time" name="end_time"></label>
-              <label>Capacidade de vagas<input type="number" name="max_students" value="30" min="1"></label>
-              <label>Ano letivo<input type="number" name="school_year" required></label>
-              <label>Unidade escolar<select name="school_id" id="class-school"></select></label>
-              <label>Professor regente<select name="teacher_id" id="class-teacher"></select></label>
-              <button type="submit" class="primary">Criar turma</button>
-            </form>
-          </div>
-
-          <div class="panel">
-            <div class="panel-head">
-              <div>
-                <h3>Turmas cadastradas</h3>
-                <p class="muted small">Clique em uma turma para abrir diretamente os alunos da turma selecionada.</p>
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Código</th>
-                    <th>Turma</th>
-                    <th>Complemento</th>
-                    <th>Etapa</th>
-                    <th>Modalidade</th>
-                    <th>AEE</th>
-                    <th>Ativos</th>
-                    <th>Horário</th>
-                    <th>Ano</th>
-                    <th>Escola</th>
-                    <th>Professor</th>
-                  </tr>
-                </thead>
-                <tbody id="classes-body"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- VISÃO DIRETA DA TURMA SELECIONADA (SEM MENU LATERAL DE ESCOLHA E SEM FORMULÁRIO DE CADASTRO) -->
-        <div id="turma-selecionada-view" class="panel hidden">
+        <div class="panel">
           <div class="panel-head">
             <div>
-              <h3 id="turma-selected-title">Alunos da turma</h3>
-              <p id="turma-selected-subtitle" class="muted small"></p>
+              <h3>Criar turma</h3>
+              <p class="muted small">Cadastre turmas regulares ou de Atendimento Educacional Especializado (AEE).</p>
             </div>
-            <button type="button" id="turma-back-btn" class="secondary small">← Voltar para turmas</button>
           </div>
+          <form id="class-form" class="form-grid">
+            <label>Nome da turma *<input type="text" name="name" required placeholder="Ex.: 1º Ano A"></label>
+            <label>Complemento<input type="text" name="class_complement" placeholder="Ex.: Sala 02 / Anexo"></label>
+            <label>Etapa de ensino *
+              <select name="grade_level" required>
+                <option value="">Selecione</option>
+                <option value="Educação Infantil - Creche">Educação Infantil - Creche</option>
+                <option value="Educação Infantil - Pré-escola">Educação Infantil - Pré-escola</option>
+                <option value="1º Ano - Fundamental I">1º Ano - Fundamental I</option>
+                <option value="2º Ano - Fundamental I">2º Ano - Fundamental I</option>
+                <option value="3º Ano - Fundamental I">3º Ano - Fundamental I</option>
+                <option value="4º Ano - Fundamental I">4º Ano - Fundamental I</option>
+                <option value="5º Ano - Fundamental I">5º Ano - Fundamental I</option>
+                <option value="6º Ano - Fundamental II">6º Ano - Fundamental II</option>
+                <option value="7º Ano - Fundamental II">7º Ano - Fundamental II</option>
+                <option value="8º Ano - Fundamental II">8º Ano - Fundamental II</option>
+                <option value="9º Ano - Fundamental II">9º Ano - Fundamental II</option>
+                <option value="EJA - Educação de Jovens e Adultos">EJA - Educação de Jovens e Adultos</option>
+                <option value="AEE - Atendimento Educacional Especializado">AEE - Atendimento Educacional Especializado</option>
+              </select>
+            </label>
+            <label>Modalidade
+              <select name="modality">
+                <option value="Regular">Regular</option>
+                <option value="Educação Especial">Educação Especial</option>
+                <option value="EJA">EJA</option>
+              </select>
+            </label>
+            <label>Atendimento AEE?
+              <select name="aee_service">
+                <option value="Não">Não</option>
+                <option value="Sim">Sim</option>
+              </select>
+            </label>
+            <label>Turno
+              <select name="shift">
+                <option value="Matutino">Matutino</option>
+                <option value="Vespertino">Vespertino</option>
+                <option value="Noturno">Noturno</option>
+                <option value="Integral">Integral</option>
+              </select>
+            </label>
+            <label>Horário início<input type="time" name="start_time"></label>
+            <label>Horário término<input type="time" name="end_time"></label>
+            <label>Capacidade de vagas<input type="number" name="max_students" value="30" min="1"></label>
+            <label>Ano letivo<input type="number" name="school_year" required></label>
+            <label>Unidade escolar<select name="school_id" id="class-school"></select></label>
+            <label>Professor regente<select name="teacher_id" id="class-teacher"></select></label>
+            <button type="submit" class="primary">Criar turma</button>
+          </form>
+        </div>
 
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Turmas cadastradas</h3>
+              <p class="muted small">Altere o professor regente diretamente na tabela.</p>
+            </div>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Aluno</th>
-                  <th>CPF</th>
-                  <th>Nascimento</th>
-                  <th>PcD</th>
-                  <th>Responsável</th>
-                  <th>Matrícula</th>
+                  <th>Código</th>
+                  <th>Turma</th>
+                  <th>Complemento</th>
+                  <th>Etapa</th>
+                  <th>Modalidade</th>
+                  <th>AEE</th>
+                  <th>Ativos</th>
+                  <th>Horário</th>
+                  <th>Ano</th>
+                  <th>Escola</th>
+                  <th>Professor</th>
                 </tr>
               </thead>
-              <tbody id="turma-selected-students-body"></tbody>
+              <tbody id="classes-body"></tbody>
             </table>
           </div>
         </div>
