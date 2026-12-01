@@ -8,63 +8,99 @@
 </head>
 <body>
   <!-- TELA DE LOGIN -->
-  <section id="login-view" class="login-wrap" aria-label="Tela de login">
-    <div class="login-hero-header">
-      <div class="login-brand-text">
-        <strong>Gestão Escolar Municipal</strong>
-        <span>Rede Municipal de Ensino</span>
-      </div>
-      <div class="login-brand-mark" aria-hidden="true">GE</div>
-    </div>
-
-    <div class="login-stage">
-      <div class="login-visual" aria-hidden="true">
-        <div class="login-student-illustration">
-          <div class="student-head">
-            <div class="student-hair"></div>
-            <div class="student-band"></div>
-            <div class="student-face">
-              <span class="eye left"></span>
-              <span class="eye right"></span>
-              <span class="smile"></span>
-            </div>
-          </div>
-          <div class="student-shirt">
-            <div class="student-phone">
-              <span class="phone-dot"></span>
-            </div>
+  <section id="login-view" class="login-wrap">
+    <div class="login-container">
+      <!-- LADO ESQUERDO: ÁREA DA IMAGEM / ILUSTRAÇÃO -->
+      <div class="login-left-panel">
+        <div class="login-student-showcase">
+          <!-- Caso tenha uma foto em assets/estudante-login.png, ela será exibida automaticamente; senão, exibe o avatar ilustrativo -->
+          <img
+            src="assets/estudante-login.png"
+            alt="Estudante acessando o Gestão Escolar"
+            class="login-student-photo"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          >
+          <div class="login-student-fallback" style="display: none;">
+            <div class="student-badge-circle">🎓</div>
+            <p class="student-badge-title">Gestão Escolar Digital</p>
+            <p class="student-badge-sub">Conectando escolas, gestores, professores e estudantes da rede municipal</p>
           </div>
         </div>
       </div>
 
-      <div class="login-card">
-        <div class="login-card-top">
-          <div class="login-institution-badge">
-            <span class="inst-title">GESTÃO ESCOLAR</span>
-            <span class="inst-sub">REDE MUNICIPAL</span>
+      <!-- LADO DIREITO: CABEÇALHO DO SISTEMA + CARD DE LOGIN CENTRALIZADO -->
+      <div class="login-right-panel">
+        <div class="login-top-brand">
+          <div class="login-top-brand-text">
+            <span>Sistema de</span>
+            <span>Gerenciamento Escolar</span>
+            <span>Rede Municipal</span>
           </div>
-          <div class="login-emblem-circle" aria-hidden="true">GE</div>
+          <div class="login-top-bubble">
+            <div class="bubble-icon">
+              <span class="dot dot-pink"></span>
+              <span class="dot dot-orange"></span>
+              <span class="dot dot-blue"></span>
+            </div>
+            <div class="bubble-title">
+              <strong>Gestão</strong>
+              <span>digital</span>
+            </div>
+          </div>
         </div>
 
-        <h1 class="login-system-title">Sistema de Gestão Escolar</h1>
-        <p class="login-system-subtitle">Acesso Institucional</p>
-
-        <form id="login-form" class="login-form-box">
-          <label class="login-field">
-            <span>Usuário:</span>
-            <input type="text" id="email" required placeholder="Usuário (CPF ou e-mail)" autocomplete="username">
-          </label>
-          <label class="login-field">
-            <span>Senha:</span>
-            <input type="password" id="password" required placeholder="Senha" autocomplete="current-password">
-          </label>
-          <div class="login-helper-links">
-            <button type="button" id="forgot-password-btn" class="login-link-btn">Esqueceu sua senha?</button>
-            <button type="button" id="first-access-btn" class="login-link-btn">Primeiro acesso?</button>
+        <div class="login-card">
+          <div class="login-card-logos">
+            <div class="login-org-text">
+              <span>SECRETARIA DA</span>
+              <strong>EDUCAÇÃO</strong>
+            </div>
+            <div class="login-org-divider"></div>
+            <div class="login-org-city">
+              <strong>REDE MUNICIPAL</strong>
+              <span>GOVERNO DO MUNICÍPIO</span>
+            </div>
+            <div class="login-card-emblem" title="Brasão / Identidade GE">GE</div>
           </div>
-          <button type="submit" class="login-submit-btn">Entrar</button>
-        </form>
-        <p id="login-error" class="error"></p>
+
+          <div class="login-card-headings">
+            <h1>Sistema de Gestão Escolar</h1>
+            <h2>SGE Municipal</h2>
+          </div>
+
+          <form id="login-form" class="login-form-fields">
+            <label for="email">
+              Usuário:
+              <input
+                type="text"
+                id="email"
+                required
+                placeholder="Usuário (CPF ou e-mail)"
+                autocomplete="username"
+              >
+            </label>
+
+            <label for="password">
+              Senha:
+              <input
+                type="password"
+                id="password"
+                required
+                placeholder="Senha"
+                autocomplete="current-password"
+              >
+            </label>
+
+            <div class="login-links">
+              <a href="#esqueceu-senha" id="forgot-password-link">Esqueceu sua senha?</a>
+              <a href="#primeiro-acesso" id="first-access-link">Primeiro acesso?</a>
+            </div>
+
+            <button type="submit" class="login-submit-btn">Entrar</button>
+          </form>
+
+          <p id="login-error" class="error"></p>
+        </div>
       </div>
     </div>
   </section>
@@ -101,10 +137,12 @@
           <span>🏫</span><span>Unidades escolares</span>
         </button>
 
+        <!-- BOTÃO PADRÃO DE ALUNOS PARA SECRETARIA -->
         <button type="button" class="nav-item" data-page="alunos" data-roles="secretaria">
           <span>🎓</span><span>Alunos</span>
         </button>
 
+        <!-- MENU SUSPENSO LATERAL NA OPÇÃO ALUNO (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
         <div class="sidebar-dropdown" id="sidebar-aluno-dropdown" data-roles="gestor,secretario_escolar">
           <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-aluno-toggle" aria-expanded="false">
             <span class="nav-item-left">
