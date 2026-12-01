@@ -3115,18 +3115,29 @@ async function deleteClassById(classId, className = "") {
     throw new Error("Turma não encontrada na unidade escolar vinculada.");
   }
 
-  // Remove matrículas vinculadas à turma para evitar bloqueio por chave estrangeira (23503)
-  const { error: enrollDelError } = await supabase
-    .from("enrollments")
-    .delete()
-    .eq("class_id", classId);
-  if (enrollDelError) throw enrollDelError;
+  // Remove registros dependentes da turma (frequência, aulas e matrículas) para evitar bloqueio por chave estrangeira (23503)
+  for (const depTable of ["attendance", "lessons", "enrollments"]) {
+    const { error: depErr } = await supabase
+      .from(depTable)
+      .delete()
+      .eq("class_id", classId);
+    if (depErr && depErr.code !== "42P01") {
+      throw depErr;
+    }
+  }
 
-  const { error: classDelError } = await supabase
+  const { data: deletedRows, error: classDelError } = await supabase
     .from("classes")
     .delete()
-    .eq("id", classId);
+    .eq("id", classId)
+    .select("id");
   if (classDelError) throw classDelError;
+
+  if (!Array.isArray(deletedRows) || deletedRows.length === 0) {
+    throw new Error(
+      "O banco não excluiu a turma (possível bloqueio por política RLS de DELETE em 'classes' ou registro já removido)."
+    );
+  }
 
   if (activeEditingClassId === classId) {
     closeEditClassModal();
@@ -3229,10 +3240,7 @@ function renderClasses(rows = (isSchoolUnitProfile() ? getSchoolUnitClasses() : 
       : escapeHtml(teacherLabel);
 
     const editActionCell = canAssignTeacher
-      ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="secondary small" data-edit-class="${escapeHtml(c.id)}">Editar turma</button>
-          <button type="button" class="secondary small" data-delete-class="${escapeHtml(c.id)}" data-class-name="${escapeHtml(c.name || "Turma")}">Excluir</button>
-        </div>`
+      ? `<button type="button" class="secondary small" data-edit-class="${escapeHtml(c.id)}">Editar turma</button>`
       : `<span class="muted small">—</span>`;
 
     return `<tr>
