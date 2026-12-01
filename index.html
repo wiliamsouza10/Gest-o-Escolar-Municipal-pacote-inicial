@@ -1880,6 +1880,100 @@
     </div>
   </div>
 
+<script>
+    (function () {
+      const ALLOWED_CLASS_ROLES = ['gestor', 'secretario_escolar'];
+
+      function getCurrentUserRole() {
+        try {
+          const rawRole = (document.getElementById('user-role')?.textContent || '').trim().toLowerCase();
+          if (rawRole.includes('gestor')) return 'gestor';
+          if (rawRole.includes('secretário') || rawRole.includes('secretario')) return 'secretario_escolar';
+          for (const key of Object.keys(localStorage)) {
+            if (/user|session|auth|profile/i.test(key)) {
+              const val = localStorage.getItem(key);
+              if (!val) continue;
+              try {
+                const parsed = JSON.parse(val);
+                const role = (parsed?.role || parsed?.user?.role || parsed?.perfil || '').toString().toLowerCase();
+                if (role) return role;
+              } catch (_) {}
+            }
+          }
+          return rawRole;
+        } catch (_) {
+          return '';
+        }
+      }
+
+      function isAuthorizedClassManager() {
+        const role = getCurrentUserRole();
+        return ALLOWED_CLASS_ROLES.includes(role);
+      }
+
+      function focusManageClassesPage() {
+        if (!isAuthorizedClassManager()) return false;
+
+        const targetPage = document.getElementById('page-gerenciar-turma');
+        if (!targetPage) return false;
+
+        document.querySelectorAll('.page').forEach((sec) => {
+          sec.classList.toggle('hidden', sec.id !== 'page-gerenciar-turma');
+        });
+
+        document.querySelectorAll('#main-nav .nav-item, #main-nav .sidebar-subitem').forEach((btn) => {
+          btn.classList.remove('active');
+        });
+
+        const manageBtn = document.querySelector('#main-nav .sidebar-subitem[data-page="gerenciar-turma"]');
+        if (manageBtn) {
+          manageBtn.classList.add('active');
+        }
+
+        const dropdown = document.getElementById('sidebar-turmas-dropdown');
+        const toggle = document.getElementById('sidebar-turmas-toggle');
+        const submenu = document.getElementById('sidebar-turmas-submenu');
+        if (dropdown && toggle && submenu) {
+          toggle.classList.add('active');
+          toggle.setAttribute('aria-expanded', 'true');
+          submenu.classList.remove('hidden');
+        }
+
+        const titleEl = document.getElementById('page-title');
+        if (titleEl) {
+          titleEl.textContent = 'Gerenciar turma';
+        }
+
+        const searchInput = document.getElementById('manage-class-search');
+        if (searchInput) {
+          searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        targetPage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return true;
+      }
+
+      document.addEventListener('click', function (event) {
+        const subitem = event.target.closest('#sidebar-turmas-submenu .sidebar-subitem[data-page="gerenciar-turma"]');
+        if (!subitem) return;
+
+        if (!isAuthorizedClassManager()) {
+          event.preventDefault();
+          event.stopPropagation();
+          const notice = document.getElementById('notice');
+          if (notice) {
+            notice.textContent = 'Acesso restrito a Gestor escolar e Secretário escolar.';
+            notice.classList.remove('hidden');
+          }
+          return;
+        }
+
+        setTimeout(() => {
+          focusManageClassesPage();
+        }, 0);
+      }, true);
+    })();
+  </script>
   <script type="module" src="assets/app.js"></script>
 </body>
 </html>
