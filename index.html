@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="assets/styles.css">
   <style>
     /* Garante o layout idêntico à referência mesmo se houver cache do CSS externo */
-        html.auth-logged-out,
+    html.auth-logged-out,
     body.auth-logged-out {
       overflow-x: hidden;
       overflow-y: hidden;
@@ -1107,7 +1107,7 @@
           <div class="panel-head">
             <div>
               <h3>Gerenciar turma</h3>
-              <p class="muted small">Selecione uma turma cadastrada para editar seus dados ou abrir as configurações individuais da turma.</p>
+              <p id="gerenciar-turma-school-subtitle" class="muted small">Turmas cadastradas da unidade escolar. Clique em <strong>Editar</strong> para alterar os dados da turma cadastrada.</p>
             </div>
             <div class="inline-controls">
               <input type="text" id="manage-class-search" placeholder="Buscar turma por nome, etapa ou turno..." style="min-width: 260px;">
@@ -1145,6 +1145,9 @@
               </label>
               <label>Ano letivo *<input type="number" name="school_year" id="edit-class-year" required></label>
               <label>Capacidade de vagas<input type="number" name="capacity" id="edit-class-capacity" min="1"></label>
+              <label>Unidade escolar
+                <select name="school_id" id="edit-class-school"></select>
+              </label>
               <div class="inline-controls">
                 <button type="submit" class="primary small">Salvar alterações da turma</button>
                 <button type="button" id="cancel-edit-class" class="secondary small">Cancelar</button>
@@ -1163,10 +1166,14 @@
                   <th>Turno</th>
                   <th>Ano</th>
                   <th>Vagas</th>
-                  <th>Ações</th>
+                  <th>Editar</th>
                 </tr>
               </thead>
-              <tbody id="manage-classes-body"></tbody>
+              <tbody id="manage-classes-body">
+                <tr>
+                  <td colspan="8" class="muted small">Nenhuma turma cadastrada exibida no momento.</td>
+                </tr>
+              </tbody>
             </table>
           </div>
         </div>
@@ -1880,6 +1887,32 @@
     </div>
   </div>
 
+  <script>
+    (function () {
+      const turmasToggle = document.getElementById("sidebar-turmas-toggle");
+      const turmasSubmenu = document.getElementById("sidebar-turmas-submenu");
+      const turmasDropdown = document.getElementById("sidebar-turmas-dropdown");
+      const editBox = document.getElementById("edit-class-box");
+      const cancelEditBtn = document.getElementById("cancel-edit-class");
+      const editForm = document.getElementById("edit-class-form");
+
+      if (turmasToggle && turmasSubmenu && turmasDropdown) {
+        turmasToggle.addEventListener("click", () => {
+          const isHidden = turmasSubmenu.classList.contains("hidden");
+          turmasSubmenu.classList.toggle("hidden", !isHidden);
+          turmasDropdown.classList.toggle("open", isHidden);
+          turmasToggle.setAttribute("aria-expanded", String(isHidden));
+        });
+      }
+
+      if (cancelEditBtn && editBox) {
+        cancelEditBtn.addEventListener("click", () => {
+          editBox.classList.add("hidden");
+          if (editForm) editForm.reset();
+        });
+      }
+    })();
+  </script>
   <script type="module" src="assets/app.js"></script>
 </body>
 </html>
