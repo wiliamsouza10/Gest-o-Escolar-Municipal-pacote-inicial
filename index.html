@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="assets/styles.css">
   <style>
     /* Garante o layout idêntico à referência mesmo se houver cache do CSS externo */
-        html.auth-logged-out,
+    html.auth-logged-out,
     body.auth-logged-out {
       overflow-x: hidden;
       overflow-y: hidden;
@@ -1107,7 +1107,7 @@
           <div class="panel-head">
             <div>
               <h3>Gerenciar turma</h3>
-              <p class="muted small">Selecione uma turma cadastrada para editar seus dados ou abrir as configurações individuais da turma.</p>
+              <p class="muted small">Selecione uma turma cadastrada para editar seus dados, excluir ou abrir as configurações individuais da turma.</p>
             </div>
             <div class="inline-controls">
               <input type="text" id="manage-class-search" placeholder="Buscar turma por nome, etapa ou turno..." style="min-width: 260px;">
@@ -1150,6 +1150,15 @@
                 <button type="button" id="cancel-edit-class" class="secondary small">Cancelar</button>
               </div>
             </form>
+          </div>
+
+          <div id="delete-class-box" class="panel-sub hidden" style="border-color: #dc2626; background: #fef2f2;">
+            <h4 style="color: #991b1b;">Confirmar exclusão de turma</h4>
+            <p id="delete-class-summary" class="muted small" style="margin-bottom: 12px;"></p>
+            <div class="inline-controls">
+              <button type="button" id="confirm-delete-class-btn" class="primary small" style="background: #dc2626; border-color: #dc2626;">Excluir turma permanentemente</button>
+              <button type="button" id="cancel-delete-class-btn" class="secondary small">Cancelar</button>
+            </div>
           </div>
 
           <div class="table-wrap">
@@ -1880,9 +1889,13 @@
     </div>
   </div>
 
-<script>
+  <script>
     (function () {
       const ALLOWED_CLASS_ROLES = ['gestor', 'secretario_escolar'];
+
+      let pendingDeleteRow = null;
+      let pendingDeleteClassId = '';
+      let pendingDeleteClassName = '';
 
       function getCurrentUserRole() {
         try {
@@ -1909,6 +1922,121 @@
       function isAuthorizedClassManager() {
         const role = getCurrentUserRole();
         return ALLOWED_CLASS_ROLES.includes(role);
+      }
+
+      function showNoticeMessage(msg) {
+        const notice = document.getElementById('notice');
+        if (notice) {
+          notice.textContent = msg;
+          notice.classList.remove('hidden');
+        }
+      }
+
+      function removeClassFromLocalStorage(classId, className) {
+        if (!classId && !className) return;
+        for (const key of Object.keys(localStorage)) {
+          const raw = localStorage.getItem(key);
+          if (!raw || (!raw.startsWith('{') && !raw.startsWith('['))) continue;
+          try {
+            const parsed = JSON.parse(raw);
+            let changed = false;
+
+            const filterList = (arr) => {
+              if (!Array.isArray(arr)) return arr;
+              return arr.filter((item) => {
+                if (!item || typeof item !== 'object') return true;
+                const idMatch = classId && String(item.id ?? item.class_id ?? item.turma_id ?? '') === String(classId);
+                const nameMatch = !classId && className && String(item.name ?? item.nome ?? item.turma ?? '').trim() === String(className).trim();
+                if (idMatch || nameMatch) {
+                  changed = true;
+                  return false;
+                }
+                return true;
+              });
+            };
+
+            if (Array.isArray(parsed)) {
+              const nextArr = filterList(parsed);
+              if (changed) localStorage.setItem(key, JSON.stringify(nextArr));
+            } else if (parsed && typeof parsed === 'object') {
+              for (const prop of ['classes', 'turmas', 'school_classes', 'data']) {
+                if (Array.isArray(parsed[prop])) {
+                  parsed[prop] = filterList(parsed[prop]);
+                }
+              }
+              if (parsed.data && typeof parsed.data === 'object') {
+                for (const prop of ['classes', 'turmas', 'school_classes']) {
+                  if (Array.isArray(parsed.data[prop])) {
+                    parsed.data[prop] = filterList(parsed.data[prop]);
+                  }
+                }
+              }
+              if (changed) localStorage.setItem(key, JSON.stringify(parsed));
+            }
+          } catch (_) {}
+        }
+      }
+
+      function ensureDeleteButtonsOnRows() {
+        const tbody = document.getElementById('manage-classes-body');
+        if (!tbody) return;
+
+        tbody.querySelectorAll('tr').forEach((tr) => {
+          const cells = tr.querySelectorAll('td');
+          if (!cells.length) return;
+          const actionCell = cells[cells.length - 1];
+          if (!actionCell || actionCell.querySelector('.btn-excluir-turma')) return;
+
+          const classId = (cells[0]?.textContent || '').trim();
+          const className = (cells[1]?.textContent || '').trim();
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'secondary small btn-excluir-turma';
+          delBtn.dataset.classId = classId;
+          delBtn.dataset.className = className;
+          delBtn.style.color = '#b91c1c';
+          delBtn.style.borderColor = '#fca5a5';
+          delBtn.style.marginLeft = '6px';
+          delBtn.textContent = 'Excluir';
+
+          actionCell.appendChild(delBtn);
+        });
+      }
+
+      function openDeleteClassBox(btn, tr) {
+        if (!isAuthorizedClassManager()) {
+          showNoticeMessage('Acesso restrito a Gestor escolar e Secretário escolar.');
+          return;
+        }
+        const cells = tr ? tr.querySelectorAll('td') : [];
+        pendingDeleteRow = tr || null;
+        pendingDeleteClassId = btn.dataset.classId || (cells[0]?.textContent || '').trim();
+        pendingDeleteClassName = btn.dataset.className || (cells[1]?.textContent || '').trim();
+
+        const box = document.getElementById('delete-class-box');
+        const summary = document.getElementById('delete-class-summary');
+        const editBox = document.getElementById('edit-class-box');
+        if (editBox) editBox.classList.add('hidden');
+
+        if (summary) {
+          const label = pendingDeleteClassName
+            ? `"${pendingDeleteClassName}"${pendingDeleteClassId ? ` (ID: ${pendingDeleteClassId})` : ''}`
+            : `ID ${pendingDeleteClassId}`;
+          summary.textContent = `Deseja realmente excluir a turma ${label}? Esta ação removerá a turma da listagem.`;
+        }
+        if (box) {
+          box.classList.remove('hidden');
+          box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+
+      function closeDeleteClassBox() {
+        const box = document.getElementById('delete-class-box');
+        if (box) box.classList.add('hidden');
+        pendingDeleteRow = null;
+        pendingDeleteClassId = '';
+        pendingDeleteClassName = '';
       }
 
       function focusManageClassesPage() {
@@ -1949,28 +2077,68 @@
           searchInput.dispatchEvent(new Event('input', { bubbles: true }));
         }
 
+        ensureDeleteButtonsOnRows();
         targetPage.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return true;
       }
 
+      const manageClassesTbody = document.getElementById('manage-classes-body');
+      if (manageClassesTbody) {
+        const observer = new MutationObserver(() => {
+          ensureDeleteButtonsOnRows();
+        });
+        observer.observe(manageClassesTbody, { childList: true, subtree: true });
+        ensureDeleteButtonsOnRows();
+      }
+
       document.addEventListener('click', function (event) {
         const subitem = event.target.closest('#sidebar-turmas-submenu .sidebar-subitem[data-page="gerenciar-turma"]');
-        if (!subitem) return;
-
-        if (!isAuthorizedClassManager()) {
-          event.preventDefault();
-          event.stopPropagation();
-          const notice = document.getElementById('notice');
-          if (notice) {
-            notice.textContent = 'Acesso restrito a Gestor escolar e Secretário escolar.';
-            notice.classList.remove('hidden');
+        if (subitem) {
+          if (!isAuthorizedClassManager()) {
+            event.preventDefault();
+            event.stopPropagation();
+            showNoticeMessage('Acesso restrito a Gestor escolar e Secretário escolar.');
+            return;
           }
+
+          setTimeout(() => {
+            focusManageClassesPage();
+          }, 0);
           return;
         }
 
-        setTimeout(() => {
-          focusManageClassesPage();
-        }, 0);
+        const deleteTrigger = event.target.closest('#manage-classes-body .btn-excluir-turma, #manage-classes-body [data-action="delete-class"], #manage-classes-body [data-delete-class]');
+        if (deleteTrigger) {
+          event.preventDefault();
+          event.stopPropagation();
+          const tr = deleteTrigger.closest('tr');
+          openDeleteClassBox(deleteTrigger, tr);
+          return;
+        }
+
+        if (event.target.closest('#cancel-delete-class-btn')) {
+          event.preventDefault();
+          closeDeleteClassBox();
+          return;
+        }
+
+        if (event.target.closest('#confirm-delete-class-btn')) {
+          event.preventDefault();
+          if (!isAuthorizedClassManager()) {
+            showNoticeMessage('Acesso restrito a Gestor escolar e Secretário escolar.');
+            closeDeleteClassBox();
+            return;
+          }
+
+          if (pendingDeleteRow && pendingDeleteRow.parentNode) {
+            pendingDeleteRow.parentNode.removeChild(pendingDeleteRow);
+          }
+          removeClassFromLocalStorage(pendingDeleteClassId, pendingDeleteClassName);
+
+          const deletedName = pendingDeleteClassName || pendingDeleteClassId || 'selecionada';
+          closeDeleteClassBox();
+          showNoticeMessage(`Turma ${deletedName} excluída com sucesso.`);
+        }
       }, true);
     })();
   </script>
