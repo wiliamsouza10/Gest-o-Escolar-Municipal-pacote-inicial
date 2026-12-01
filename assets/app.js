@@ -664,7 +664,7 @@ $("manage-class-search")?.addEventListener("input", () => {
   renderClasses(getSchoolUnitClasses());
 });
 
-$("manage-classes-body")?.addEventListener("click", e => {
+$("manage-classes-body")?.addEventListener("click", async e => {
   if (!isSchoolUnitProfile() || !hasBoundSchoolUnit()) {
     notice("Apenas Gestor escolar e Secretário escolar vinculados a uma unidade podem gerenciar turmas.", true);
     return;
