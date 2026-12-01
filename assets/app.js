@@ -2216,7 +2216,9 @@ function applySchoolScope() {
 
 async function fetchRows(table, select = "*") {
   if (!supabase) throw new Error("Cliente Supabase não inicializado.");
-  const orderCol = table === "schools" ? "name" : "created_at";
+  const orderCol = table === "schools"
+    ? "name"
+    : (table === "school_census_mappings" ? "updated_at" : "created_at");
   const ascending = table === "schools";
   const { data, error } = await supabase
     .from(table)
