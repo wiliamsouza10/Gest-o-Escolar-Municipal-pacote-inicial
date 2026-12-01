@@ -2216,15 +2216,39 @@ function applySchoolScope() {
 
 async function fetchRows(table, select = "*") {
   if (!supabase) throw new Error("Cliente Supabase não inicializado.");
-  const orderCol = table === "schools"
+  const isSchools = table === "schools";
+  const orderCol = isSchools
     ? "name"
     : (table === "school_census_mappings" ? "updated_at" : "created_at");
-  const ascending = table === "schools";
-  const { data, error } = await supabase
+  const ascending = isSchools;
+
+  let { data, error } = await supabase
     .from(table)
     .select(select)
     .order(orderCol, { ascending })
     .limit(500);
+
+  if (error && error.code === "42703" && !isSchools) {
+    const fallbackCol = orderCol === "created_at" ? "updated_at" : null;
+    if (fallbackCol) {
+      const retry = await supabase
+        .from(table)
+        .select(select)
+        .order(fallbackCol, { ascending: false })
+        .limit(500);
+      data = retry.data;
+      error = retry.error;
+    }
+    if (error && error.code === "42703") {
+      const unordered = await supabase
+        .from(table)
+        .select(select)
+        .limit(500);
+      data = unordered.data;
+      error = unordered.error;
+    }
+  }
+
   if (error) throw error;
   return data || [];
 }
