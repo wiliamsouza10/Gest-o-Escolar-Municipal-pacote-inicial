@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="assets/styles.css">
   <style>
     /* Garante o layout idêntico à referência mesmo se houver cache do CSS externo */
-    html.auth-logged-out,
+        html.auth-logged-out,
     body.auth-logged-out {
       overflow-x: hidden;
       overflow-y: hidden;
@@ -383,39 +383,6 @@
       background: #429839 !important;
     }
 
-    /* Garante visibilidade e interatividade dos menus dropdown laterais (Aluno e Turmas) */
-    .sidebar .sidebar-dropdown {
-      position: relative;
-      z-index: 2;
-    }
-
-    .sidebar .sidebar-dropdown-toggle {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      cursor: pointer;
-    }
-
-    .sidebar .sidebar-dropdown-toggle .nav-item-left {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .sidebar .sidebar-chevron {
-      transition: transform 0.2s ease;
-    }
-
-    .sidebar .sidebar-dropdown.open .sidebar-chevron {
-      transform: rotate(180deg);
-    }
-
-    .sidebar .sidebar-submenu:not(.hidden) {
-      display: flex;
-      flex-direction: column;
-    }
-
     @media (max-width: 900px) {
       #login-view .login-container {
         grid-template-columns: 1fr !important;
@@ -564,7 +531,7 @@
 
         <!-- MENU SUSPENSO LATERAL NA OPÇÃO ALUNO (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
         <div class="sidebar-dropdown" id="sidebar-aluno-dropdown" data-roles="gestor,secretario_escolar">
-          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-aluno-toggle" aria-expanded="false" aria-controls="sidebar-aluno-submenu">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-aluno-toggle" aria-expanded="false">
             <span class="nav-item-left">
               <span>🎓</span><span>Aluno</span>
             </span>
@@ -588,7 +555,7 @@
 
         <!-- MENU SUSPENSO LATERAL NA OPÇÃO TURMAS (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
         <div class="sidebar-dropdown" id="sidebar-turmas-dropdown" data-roles="gestor,secretario_escolar">
-          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-turmas-toggle" aria-expanded="false" aria-controls="sidebar-turmas-submenu">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-turmas-toggle" aria-expanded="false">
             <span class="nav-item-left">
               <span>🧩</span><span>Turmas</span>
             </span>
@@ -1140,7 +1107,7 @@
           <div class="panel-head">
             <div>
               <h3>Gerenciar turma</h3>
-              <p id="gerenciar-turma-school-subtitle" class="muted small">Turmas cadastradas da unidade escolar. Clique em <strong>Editar</strong> para alterar os dados da turma cadastrada.</p>
+              <p class="muted small">Selecione uma turma cadastrada para editar seus dados ou abrir as configurações individuais da turma.</p>
             </div>
             <div class="inline-controls">
               <input type="text" id="manage-class-search" placeholder="Buscar turma por nome, etapa ou turno..." style="min-width: 260px;">
@@ -1178,9 +1145,6 @@
               </label>
               <label>Ano letivo *<input type="number" name="school_year" id="edit-class-year" required></label>
               <label>Capacidade de vagas<input type="number" name="capacity" id="edit-class-capacity" min="1"></label>
-              <label>Unidade escolar
-                <select name="school_id" id="edit-class-school"></select>
-              </label>
               <div class="inline-controls">
                 <button type="submit" class="primary small">Salvar alterações da turma</button>
                 <button type="button" id="cancel-edit-class" class="secondary small">Cancelar</button>
@@ -1199,14 +1163,10 @@
                   <th>Turno</th>
                   <th>Ano</th>
                   <th>Vagas</th>
-                  <th>Editar</th>
+                  <th>Ações</th>
                 </tr>
               </thead>
-              <tbody id="manage-classes-body">
-                <tr>
-                  <td colspan="8" class="muted small">Nenhuma turma cadastrada exibida no momento.</td>
-                </tr>
-              </tbody>
+              <tbody id="manage-classes-body"></tbody>
             </table>
           </div>
         </div>
@@ -1920,53 +1880,6 @@
     </div>
   </div>
 
-  <script>
-    (function () {
-      function initSidebarDropdown(toggleId, submenuId, dropdownId) {
-        const toggle = document.getElementById(toggleId);
-        const submenu = document.getElementById(submenuId);
-        const dropdown = document.getElementById(dropdownId);
-        if (!toggle || !submenu || !dropdown) return;
-
-        function setExpanded(open) {
-          submenu.classList.toggle("hidden", !open);
-          dropdown.classList.toggle("open", open);
-          toggle.setAttribute("aria-expanded", String(open));
-        }
-
-        toggle.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const willOpen = submenu.classList.contains("hidden");
-          setExpanded(willOpen);
-        });
-
-        submenu.addEventListener("click", (e) => {
-          const subitem = e.target.closest(".sidebar-subitem[data-page]");
-          if (!subitem) return;
-          const page = subitem.getAttribute("data-page");
-          if (page) {
-            setExpanded(true);
-            document.dispatchEvent(new CustomEvent("sge:navigate", { detail: { page, source: "sidebar-dropdown" } }));
-          }
-        });
-      }
-
-      initSidebarDropdown("sidebar-aluno-toggle", "sidebar-aluno-submenu", "sidebar-aluno-dropdown");
-      initSidebarDropdown("sidebar-turmas-toggle", "sidebar-turmas-submenu", "sidebar-turmas-dropdown");
-
-      const editBox = document.getElementById("edit-class-box");
-      const cancelEditBtn = document.getElementById("cancel-edit-class");
-      const editForm = document.getElementById("edit-class-form");
-
-      if (cancelEditBtn && editBox) {
-        cancelEditBtn.addEventListener("click", () => {
-          editBox.classList.add("hidden");
-          if (editForm) editForm.reset();
-        });
-      }
-    })();
-  </script>
   <script type="module" src="assets/app.js"></script>
 </body>
 </html>
