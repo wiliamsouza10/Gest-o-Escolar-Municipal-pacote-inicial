@@ -596,6 +596,16 @@ function setSidebarStudentDropdownOpen(open) {
   toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
+function setSidebarTurmasDropdownOpen(open) {
+  const wrapper = $("sidebar-turmas-dropdown");
+  const toggleBtn = $("sidebar-turmas-toggle");
+  const submenu = $("sidebar-turmas-submenu");
+  if (!wrapper || !toggleBtn || !submenu) return;
+  wrapper.classList.toggle("open", Boolean(open));
+  submenu.classList.toggle("hidden", !open);
+  toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
 function setAuthViewVisibility(isAuthenticated) {
   const loggedIn = Boolean(isAuthenticated);
   document.documentElement.classList.toggle("auth-logged-out", !loggedIn);
@@ -637,6 +647,7 @@ function resetAppStateOnSignOut() {
   activeDraftSchoolModuleKey = null;
 
   setSidebarStudentDropdownOpen(false);
+  setSidebarTurmasDropdownOpen(false);
   $("edit-student-box")?.classList.add("hidden");
   $("school-census-module-editor")?.classList.add("hidden");
   $("census-module-editor")?.classList.add("hidden");
@@ -723,6 +734,7 @@ function showApp(profile, user) {
   });
 
   setSidebarStudentDropdownOpen(false);
+  setSidebarTurmasDropdownOpen(false);
 
   if (!isSecretaria() && !isProprietario() && !profile.school_id) {
     notice("Seu perfil ainda não possui uma escola vinculada na tabela de perfis. Solicite à Secretaria de Educação o vínculo da unidade.", true);
@@ -751,7 +763,7 @@ function go(page) {
     page = isSecretaria() ? "alunos" : "inicio";
   }
 
-  if ((page === "matriculas" || page === "turmas") && !canManageClassesAndEnrollments()) {
+  if ((page === "matriculas" || page === "turmas" || page === "cadastrar-turma" || page === "gerenciar-turma") && !canManageClassesAndEnrollments()) {
     notice("Matrículas e Turmas estão disponíveis apenas para Gestor escolar e Secretário escolar vinculados a uma unidade escolar.", true);
     page = "inicio";
   }
@@ -778,7 +790,16 @@ function go(page) {
   if (isStudentSubPage) {
     setSidebarStudentDropdownOpen(true);
   }
-  document.querySelectorAll(".sidebar-subitem[data-page]").forEach(sub => {
+  document.querySelectorAll("#sidebar-aluno-submenu .sidebar-subitem[data-page]").forEach(sub => {
+    sub.classList.toggle("active", sub.dataset.page === page);
+  });
+
+  const isTurmasSubPage = page === "cadastrar-turma" || page === "gerenciar-turma";
+  $("sidebar-turmas-toggle")?.classList.toggle("active", isTurmasSubPage);
+  if (isTurmasSubPage) {
+    setSidebarTurmasDropdownOpen(true);
+  }
+  document.querySelectorAll("#sidebar-turmas-submenu .sidebar-subitem[data-page]").forEach(sub => {
     sub.classList.toggle("active", sub.dataset.page === page);
   });
 
@@ -793,6 +814,8 @@ function go(page) {
     "transferencia-externa": "Aluno · Transferência Externa",
     matriculas: "Matrículas",
     turmas: "Turmas",
+    "cadastrar-turma": "Turmas · Cadastrar nova turma",
+    "gerenciar-turma": "Turmas · Gerenciar turma",
     diario: "Diário de classe",
     matriz: "Matriz curricular e atividades complementares",
     censo: "Mapeamento do Censo Escolar",
@@ -813,6 +836,9 @@ function go(page) {
   if (page === "transferencia-externa" && canManageStudentDropdown()) {
     fillTransferSelects();
     renderStudentTransfers();
+  }
+  if (page === "gerenciar-turma" && canManageClassesAndEnrollments()) {
+    renderClasses(getScopedClasses());
   }
   if (page === "diario" && canAccessDiary()) loadLessons();
   if (page === "usuarios") {
@@ -841,9 +867,6 @@ function go(page) {
 
 document.querySelectorAll(".nav-item[data-page]").forEach(b => {
   b.addEventListener("click", () => {
-    if (b.dataset.page === "turmas") {
-      setClassesPageMode("default", null);
-    }
     go(b.dataset.page);
   });
 });
@@ -853,6 +876,13 @@ $("sidebar-aluno-toggle")?.addEventListener("click", e => {
   if (!canManageStudentDropdown()) return;
   const isOpen = $("sidebar-aluno-dropdown")?.classList.contains("open");
   setSidebarStudentDropdownOpen(!isOpen);
+});
+
+$("sidebar-turmas-toggle")?.addEventListener("click", e => {
+  e.stopPropagation();
+  if (!canManageClassesAndEnrollments()) return;
+  const isOpen = $("sidebar-turmas-dropdown")?.classList.contains("open");
+  setSidebarTurmasDropdownOpen(!isOpen);
 });
 
 document.querySelectorAll(".sidebar-subitem[data-page]").forEach(btn => {
@@ -1574,8 +1604,6 @@ function getActiveStudentCountForClass(classId) {
   return activeStudentIds.size;
 }
 
-let activeInspectClassId = null;
-
 function getEnrolledStudentsForClass(classId) {
   if (!classId) return [];
   const studentById = new Map(cachedStudents.map(s => [s.id, s]));
@@ -1604,201 +1632,6 @@ function getEnrolledStudentsForClass(classId) {
   }
 
   return list.sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR"));
-}
-
-let activeTurmaTab = "inicio";
-
-function updateTurmaBadge(cls = null) {
-  const badge = $("turma-id-badge");
-  if (!badge) return;
-  const codeOrId = cls?.class_code || cls?.id || "—";
-  badge.textContent = `ID. Turma: ${codeOrId}`;
-}
-
-function setActiveTurmaTab(tab = "inicio", cls = null) {
-  activeTurmaTab = tab || "inicio";
-  document.querySelectorAll(".turma-settings-item[data-turma-tab]").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.turmaTab === activeTurmaTab);
-  });
-  updateTurmaBadge(cls);
-}
-
-function setClassesPageMode(mode = "default", classId = null) {
-  const pageClasses = $("page-turmas");
-  if (!pageClasses) return;
-
-  const subviewPanel = $("turma-subview-panel");
-  const legacyDetail = $("school-class-students-panel");
-  if (legacyDetail) legacyDetail.remove();
-
-  if (mode === "students-only" && isSchoolUnitProfile() && classId) {
-    activeInspectClassId = classId;
-    const cls = getScopedClasses().find(c => c.id === classId) || cachedClasses.find(c => c.id === classId);
-    if (!cls) {
-      setClassesPageMode("default", null);
-      return;
-    }
-
-    setActiveTurmaTab("alunos", cls);
-
-    if (subviewPanel) {
-      const enrolledStudents = getEnrolledStudentsForClass(cls.id);
-      const tipo = isAeeClass(cls) ? "AEE" : "Regular";
-      const classTitle = [
-        cls.class_code ? `[${cls.class_code}]` : "",
-        cls.name || "Turma",
-        cls.class_complement ? `(${cls.class_complement})` : ""
-      ].filter(Boolean).join(" ");
-      const metaLine = [cls.grade_level, cls.shift, tipo, cls.school_year ? `Ano ${cls.school_year}` : ""]
-        .filter(Boolean)
-        .join(" · ");
-
-      subviewPanel.classList.remove("hidden");
-      subviewPanel.innerHTML = `
-        <div class="panel-head">
-          <div>
-            <h3>Alunos matriculados — ${escapeHtml(classTitle)}</h3>
-            <p class="muted small">${escapeHtml(metaLine)} · ${formatCount(enrolledStudents.length)} aluno(s) matriculado(s)</p>
-          </div>
-          <button type="button" id="back-to-school-classes-list" class="secondary small">Voltar ao início</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Aluno</th>
-                <th>CPF</th>
-                <th>Nascimento</th>
-                <th>PcD</th>
-                <th>Responsável</th>
-                <th>Matrícula</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${enrolledStudents.map(st => `<tr>
-                <td><strong>${escapeHtml(st.full_name)}</strong></td>
-                <td>${escapeHtml(formatCpf(st.cpf))}</td>
-                <td>${escapeHtml(st.birth_date ? formatBrDate(st.birth_date) : "—")}</td>
-                <td>${st.is_pcd ? "Sim" : "Não"}</td>
-                <td>${escapeHtml(st.guardian_name || "—")}</td>
-                <td>${escapeHtml(st.enrollment_status === "ativa" ? "Ativa" : (st.enrollment_status || "Ativa"))}</td>
-              </tr>`).join("") || '<tr><td colspan="6">Nenhum aluno matriculado nesta turma.</td></tr>'}
-            </tbody>
-          </table>
-        </div>
-      `;
-
-      $("back-to-school-classes-list")?.addEventListener("click", () => {
-        setClassesPageMode("default", null);
-      });
-    }
-    return;
-  }
-
-  activeInspectClassId = null;
-  setActiveTurmaTab("inicio", null);
-  if (subviewPanel) {
-    subviewPanel.classList.add("hidden");
-    subviewPanel.innerHTML = "";
-  }
-}
-
-document.querySelectorAll(".turma-settings-item[data-turma-tab]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const tab = btn.dataset.turmaTab;
-    const currentClass = activeInspectClassId
-      ? (getScopedClasses().find(c => c.id === activeInspectClassId) || cachedClasses.find(c => c.id === activeInspectClassId) || null)
-      : null;
-
-    if (tab === "alunos" && activeInspectClassId && currentClass) {
-      setClassesPageMode("students-only", activeInspectClassId);
-      return;
-    }
-
-    setActiveTurmaTab(tab, currentClass);
-    const subviewPanel = $("turma-subview-panel");
-    if (!subviewPanel) return;
-
-    if (tab === "inicio") {
-      subviewPanel.classList.add("hidden");
-      subviewPanel.innerHTML = "";
-      return;
-    }
-
-    const labels = {
-      censo: "Censo da Turma",
-      alunos: "Gerenciar Alunos da Turma",
-      professores: "Gerenciar Professores da Turma",
-      monitores: "Gerenciar Monitores da Turma",
-      sorteio: "Sorteio Eletrônico"
-    };
-
-    subviewPanel.classList.remove("hidden");
-    subviewPanel.innerHTML = `
-      <div class="panel-head">
-        <div>
-          <h4>${escapeHtml(labels[tab] || "Configuração")}</h4>
-          <p class="muted small">${currentClass ? `Turma selecionada: ${escapeHtml(currentClass.name || "")}` : "Selecione uma turma para visualizar os registros vinculados."}</p>
-        </div>
-      </div>
-    `;
-  });
-});
-
-function openClassStudentsView(classId) {
-  if (!isSchoolUnitProfile() || !classId) {
-    go("turmas");
-    return;
-  }
-  go("turmas");
-  setClassesPageMode("students-only", classId);
-}
-
-function renderSchoolClassesQuickSpace(scopedClasses = getScopedClasses()) {
-  const standardGrid = $("standard-quick-grid");
-  const classesSpace = $("school-classes-panel-space");
-  const titleEl = $("quick-access-title");
-  const subtitleEl = $("quick-access-subtitle");
-
-  if (!standardGrid || !classesSpace) return;
-
-  if (!isSchoolUnitProfile()) {
-    standardGrid.classList.remove("hidden");
-    classesSpace.classList.add("hidden");
-    classesSpace.innerHTML = "";
-    if (titleEl) titleEl.textContent = "Acesso rápido";
-    if (subtitleEl) subtitleEl.textContent = "Atalhos para as rotinas principais do seu perfil.";
-    return;
-  }
-
-  standardGrid.classList.add("hidden");
-  classesSpace.classList.remove("hidden");
-  if (titleEl) titleEl.textContent = "Turmas da escola";
-  if (subtitleEl) subtitleEl.textContent = "Clique na turma para visualizar apenas os alunos matriculados.";
-
-  if (!scopedClasses.length) {
-    classesSpace.innerHTML = '<p class="muted small">Nenhuma turma cadastrada para esta unidade escolar.</p>';
-    return;
-  }
-
-  classesSpace.innerHTML = `<div class="quick-grid">` + scopedClasses.map(cls => {
-    const activeCount = getActiveStudentCountForClass(cls.id);
-    const tipo = isAeeClass(cls) ? "AEE" : "Regular";
-    const details = [cls.grade_level, cls.shift, tipo, `${activeCount} aluno(s)`]
-      .filter(Boolean)
-      .join(" · ");
-    const codeBadge = cls.class_code ? `[${cls.class_code}] ` : "";
-
-    return `<button type="button" class="quick" data-inspect-class="${escapeHtml(cls.id)}">
-      <b>🧩</b>
-      <strong>${escapeHtml(codeBadge + (cls.name || "Turma"))}</strong>
-      <span>${escapeHtml(details)}</span>
-    </button>`;
-  }).join("") + `</div>`;
-
-  classesSpace.querySelectorAll("[data-inspect-class]").forEach(btn => {
-    btn.addEventListener("click", () => openClassStudentsView(btn.dataset.inspectClass));
-  });
 }
 
 function computeSecretariaGeneralReport() {
@@ -2226,8 +2059,6 @@ function applySchoolScope() {
   const scopedStudents = getScopedStudents();
   const scopedClasses = getScopedClasses();
   const scopedEnrollments = getScopedEnrollments();
-
-  renderSchoolClassesQuickSpace(scopedClasses);
 
   const activeEnrollments = scopedEnrollments.filter(e => e.status === "ativa");
   const activeStudentIds = new Set(
@@ -3172,11 +3003,51 @@ $("external-transfer-form")?.addEventListener("submit", async e => {
   }
 });
 
+// --- TURMAS: CADASTRO E GERENCIAMENTO (EDIÇÃO DE TURMA CADASTRADA) ---
+let activeEditingClassId = null;
+
 function formatSchedule(startTime, endTime) {
   if (startTime && endTime) return `${startTime.slice(0, 5)} - ${endTime.slice(0, 5)}`;
   if (startTime) return `${startTime.slice(0, 5)} - —`;
   if (endTime) return `— - ${endTime.slice(0, 5)}`;
   return "—";
+}
+
+function populateEditClassModal(cls) {
+  if (!cls) return;
+  activeEditingClassId = cls.id;
+
+  const modal = $("edit-class-modal") || $("edit-class-box");
+  if (modal) modal.classList.remove("hidden");
+
+  if ($("edit-class-id")) $("edit-class-id").value = cls.id || "";
+  if ($("edit-class-name")) $("edit-class-name").value = cls.name || "";
+  if ($("edit-class-complement")) $("edit-class-complement").value = cls.class_complement || "";
+  if ($("edit-class-grade-level")) $("edit-class-grade-level").value = cls.grade_level || "";
+  if ($("edit-class-modality")) $("edit-class-modality").value = cls.modality || "Regular";
+  if ($("edit-class-aee-service")) $("edit-class-aee-service").value = cls.aee_service || (isAeeClass(cls) ? "Sim" : "Não");
+  if ($("edit-class-max-students")) $("edit-class-max-students").value = cls.max_students || 30;
+  if ($("edit-class-start-time")) $("edit-class-start-time").value = cls.start_time ? String(cls.start_time).slice(0, 5) : "";
+  if ($("edit-class-end-time")) $("edit-class-end-time").value = cls.end_time ? String(cls.end_time).slice(0, 5) : "";
+  if ($("edit-class-shift")) $("edit-class-shift").value = cls.shift || "Matutino";
+  if ($("edit-class-school-year")) $("edit-class-school-year").value = cls.school_year || new Date().getFullYear();
+
+  const teacherSelect = $("edit-class-teacher");
+  if (teacherSelect) {
+    const classTeachers = getScopedTeachers(cls.school_id);
+    teacherSelect.innerHTML = `<option value="">Não definido</option>` +
+      classTeachers.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.full_name || formatCpf(t.cpf) || "Professor sem nome")}</option>`).join("");
+    teacherSelect.value = cls.teacher_id || "";
+  }
+
+  modal?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function closeEditClassModal() {
+  activeEditingClassId = null;
+  const modal = $("edit-class-modal") || $("edit-class-box");
+  if (modal) modal.classList.add("hidden");
+  $("edit-class-form")?.reset();
 }
 
 function renderClasses(rows = getScopedClasses()) {
@@ -3195,6 +3066,10 @@ function renderClasses(rows = getScopedClasses()) {
         </select>`
       : escapeHtml(teacherLabel);
 
+    const editActionCell = canAssignTeacher
+      ? `<button type="button" class="secondary small" data-edit-class="${escapeHtml(c.id)}">Editar turma</button>`
+      : `<span class="muted small">—</span>`;
+
     return `<tr>
       <td>${escapeHtml(c.class_code || "—")}</td>
       <td>${escapeHtml(c.name)}</td>
@@ -3207,9 +3082,102 @@ function renderClasses(rows = getScopedClasses()) {
       <td>${escapeHtml(String(c.school_year || "—"))}</td>
       <td>${escapeHtml(c.schools?.name || "—")}</td>
       <td>${teacherCell}</td>
+      <td>${editActionCell}</td>
     </tr>`;
-  }).join("") || '<tr><td colspan="11">Nenhuma turma cadastrada.</td></tr>';
+  }).join("") || '<tr><td colspan="12">Nenhuma turma cadastrada.</td></tr>';
 }
+
+$("classes-body")?.addEventListener("click", e => {
+  const editBtn = e.target.closest("[data-edit-class]");
+  if (!editBtn) return;
+  if (!canManageClassesAndEnrollments()) {
+    notice("Apenas Gestor escolar e Secretário escolar vinculados a uma unidade podem editar turmas.", true);
+    return;
+  }
+
+  const classId = editBtn.dataset.editClass;
+  const targetClass = getScopedClasses().find(c => c.id === classId) || cachedClasses.find(c => c.id === classId);
+  if (!targetClass) {
+    notice("Turma não encontrada na unidade escolar vinculada.", true);
+    return;
+  }
+
+  populateEditClassModal(targetClass);
+});
+
+$("cancel-edit-class")?.addEventListener("click", () => {
+  closeEditClassModal();
+});
+
+$("edit-class-form")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!supabase) {
+    notice("Supabase não configurado.", true);
+    return;
+  }
+  if (!canManageClassesAndEnrollments()) {
+    notice("Apenas Gestor escolar e Secretário escolar vinculados a uma unidade podem editar turmas.", true);
+    return;
+  }
+
+  const raw = formObject(e.target);
+  const classId = String(raw.id || activeEditingClassId || "").trim();
+  const targetClass = getScopedClasses().find(c => c.id === classId);
+  if (!targetClass) {
+    notice("Turma fora do escopo da sua unidade escolar.", true);
+    return;
+  }
+
+  const name = String(raw.name || "").trim();
+  const gradeLevel = String(raw.grade_level || "").trim();
+  if (!name || !gradeLevel) {
+    notice("Informe o nome e a etapa de ensino da turma.", true);
+    return;
+  }
+
+  const teacherId = raw.teacher_id || null;
+  if (teacherId) {
+    const allowedTeachers = new Set(getScopedTeachers(targetClass.school_id).map(t => t.id));
+    if (!allowedTeachers.has(teacherId)) {
+      notice("Selecione um professor vinculado à mesma unidade escolar da turma.", true);
+      return;
+    }
+  }
+
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    const updatePayload = {
+      name,
+      class_complement: String(raw.class_complement || "").trim() || null,
+      grade_level: gradeLevel,
+      modality: raw.modality || "Regular",
+      aee_service: raw.aee_service || "Não",
+      max_students: Number(raw.max_students) || 30,
+      start_time: raw.start_time || null,
+      end_time: raw.end_time || null,
+      shift: raw.shift || "Matutino",
+      school_year: Number(raw.school_year) || new Date().getFullYear(),
+      teacher_id: teacherId
+    };
+
+    const { error } = await supabase
+      .from("classes")
+      .update(updatePayload)
+      .eq("id", classId);
+    if (error) throw error;
+
+    closeEditClassModal();
+    notice(`Turma "${name}" atualizada com sucesso.`);
+    await loadAll();
+  } catch (err) {
+    console.error("Erro ao editar turma:", formatSupabaseError(err), err);
+    notice(`Não foi possível atualizar a turma (${formatSupabaseError(err)}).`, true);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+});
 
 $("classes-body")?.addEventListener("change", async e => {
   const select = e.target.closest("[data-assign-teacher]");
