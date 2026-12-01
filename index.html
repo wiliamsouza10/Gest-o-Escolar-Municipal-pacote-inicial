@@ -392,6 +392,14 @@
         display: none !important;
       }
     }
+
+    #page-turmas.turma-clean-mode .turma-settings-sidebar {
+      display: none !important;
+    }
+
+    #page-turmas.turma-clean-mode .turma-settings-layout {
+      grid-template-columns: 1fr !important;
+    }
   </style>
 </head>
 <body class="auth-logged-out">
@@ -1045,9 +1053,9 @@
       </section>
 
       <!-- PÁGINA: TURMAS -->
-      <section id="page-turmas" class="page hidden">
-        <div class="turma-settings-layout">
-          <aside class="turma-settings-sidebar" aria-label="Configurações da Turma">
+      <section id="page-turmas" class="page hidden turma-clean-mode">
+        <div class="turma-settings-layout" id="turma-settings-layout">
+          <aside class="turma-settings-sidebar hidden" id="turma-settings-sidebar" aria-label="Configurações da Turma">
             <h3 class="turma-settings-heading">CONFIGURAÇÕES TURMA</h3>
 
             <nav class="turma-settings-menu">
@@ -1742,6 +1750,36 @@
     </div>
   </div>
 
+  <script>
+    (function () {
+      const pageTurmas = document.getElementById("page-turmas");
+      const turmaSidebar = document.getElementById("turma-settings-sidebar");
+      if (!pageTurmas || !turmaSidebar) return;
+
+      function syncTurmaSidebarState() {
+        const isClean = pageTurmas.classList.contains("turma-clean-mode");
+        turmaSidebar.classList.toggle("hidden", isClean);
+        turmaSidebar.style.display = isClean ? "none" : "";
+      }
+
+      document.addEventListener("click", (event) => {
+        if (event.target.closest("[data-inspect-class]")) {
+          pageTurmas.classList.add("turma-clean-mode");
+          syncTurmaSidebarState();
+          return;
+        }
+        const navTurmas = event.target.closest('.nav-item[data-page="turmas"]');
+        if (navTurmas) {
+          pageTurmas.classList.remove("turma-clean-mode");
+          syncTurmaSidebarState();
+        }
+      }, true);
+
+      const observer = new MutationObserver(syncTurmaSidebarState);
+      observer.observe(pageTurmas, { attributes: true, attributeFilter: ["class"] });
+      syncTurmaSidebarState();
+    })();
+  </script>
   <script type="module" src="assets/app.js"></script>
 </body>
 </html>
