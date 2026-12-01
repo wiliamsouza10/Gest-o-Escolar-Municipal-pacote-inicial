@@ -670,6 +670,26 @@ $("manage-classes-body")?.addEventListener("click", e => {
     return;
   }
 
+  const delBtn = e.target.closest("[data-delete-class]");
+  if (delBtn) {
+    const classId = delBtn.dataset.deleteClass;
+    const className = delBtn.dataset.className || "Turma";
+    const confirmed = window.confirm(`Deseja realmente excluir a turma "${className}"? O contador de turmas e os vínculos serão atualizados.`);
+    if (!confirmed) return;
+
+    delBtn.disabled = true;
+    try {
+      await deleteClassById(classId, className);
+      notice(`Turma "${className}" excluída com sucesso.`);
+    } catch (err) {
+      const detail = formatSupabaseError(err);
+      console.error("Erro ao excluir turma:", detail, err);
+      notice(`Não foi possível excluir a turma (${detail}).`, true);
+      delBtn.disabled = false;
+    }
+    return;
+  }
+
   const editBtn = e.target.closest("[data-edit-class]");
   if (editBtn) {
     const classId = editBtn.dataset.editClass;
@@ -3082,6 +3102,42 @@ function formatSchedule(startTime, endTime) {
   return "—";
 }
 
+async function deleteClassById(classId, className = "") {
+  if (!supabase) {
+    throw new Error("Supabase não configurado.");
+  }
+  if (!canManageClassesAndEnrollments()) {
+    throw new Error("Apenas Gestor escolar e Secretário escolar vinculados a uma unidade podem excluir turmas.");
+  }
+
+  const targetClass = getScopedClasses().find(c => c.id === classId) || cachedClasses.find(c => c.id === classId);
+  if (!targetClass) {
+    throw new Error("Turma não encontrada na unidade escolar vinculada.");
+  }
+
+  // Remove matrículas vinculadas à turma para evitar bloqueio por chave estrangeira (23503)
+  const { error: enrollDelError } = await supabase
+    .from("enrollments")
+    .delete()
+    .eq("class_id", classId);
+  if (enrollDelError) throw enrollDelError;
+
+  const { error: classDelError } = await supabase
+    .from("classes")
+    .delete()
+    .eq("id", classId);
+  if (classDelError) throw classDelError;
+
+  if (activeEditingClassId === classId) {
+    closeEditClassModal();
+  }
+
+  cachedEnrollments = cachedEnrollments.filter(en => en.class_id !== classId);
+  cachedClasses = cachedClasses.filter(c => c.id !== classId);
+  applySchoolScope();
+  await loadAll();
+}
+
 function populateEditClassModal(cls) {
   if (!cls) return;
   activeEditingClassId = cls.id;
@@ -3152,6 +3208,7 @@ function renderClasses(rows = (isSchoolUnitProfile() ? getSchoolUnitClasses() : 
         <td style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="secondary small" data-edit-class="${escapeHtml(c.id)}">Editar</button>
           <button type="button" class="primary small" data-open-turma="${escapeHtml(c.id)}">Abrir turma</button>
+          <button type="button" class="secondary small" data-delete-class="${escapeHtml(c.id)}" data-class-name="${escapeHtml(c.name || "Turma")}">Excluir</button>
         </td>
       </tr>`;
     }).join("") || '<tr><td colspan="8">Nenhuma turma cadastrada na unidade escolar.</td></tr>';
@@ -3172,7 +3229,10 @@ function renderClasses(rows = (isSchoolUnitProfile() ? getSchoolUnitClasses() : 
       : escapeHtml(teacherLabel);
 
     const editActionCell = canAssignTeacher
-      ? `<button type="button" class="secondary small" data-edit-class="${escapeHtml(c.id)}">Editar turma</button>`
+      ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="secondary small" data-edit-class="${escapeHtml(c.id)}">Editar turma</button>
+          <button type="button" class="secondary small" data-delete-class="${escapeHtml(c.id)}" data-class-name="${escapeHtml(c.name || "Turma")}">Excluir</button>
+        </div>`
       : `<span class="muted small">—</span>`;
 
     return `<tr>
@@ -3192,7 +3252,31 @@ function renderClasses(rows = (isSchoolUnitProfile() ? getSchoolUnitClasses() : 
   }).join("") || '<tr><td colspan="12">Nenhuma turma cadastrada.</td></tr>';
 }
 
-$("classes-body")?.addEventListener("click", e => {
+$("classes-body")?.addEventListener("click", async e => {
+  const delBtn = e.target.closest("[data-delete-class]");
+  if (delBtn) {
+    if (!canManageClassesAndEnrollments()) {
+      notice("Apenas Gestor escolar e Secretário escolar vinculados a uma unidade podem excluir turmas.", true);
+      return;
+    }
+    const classId = delBtn.dataset.deleteClass;
+    const className = delBtn.dataset.className || "Turma";
+    const confirmed = window.confirm(`Deseja realmente excluir a turma "${className}"? O contador de turmas e os vínculos serão atualizados.`);
+    if (!confirmed) return;
+
+    delBtn.disabled = true;
+    try {
+      await deleteClassById(classId, className);
+      notice(`Turma "${className}" excluída com sucesso.`);
+    } catch (err) {
+      const detail = formatSupabaseError(err);
+      console.error("Erro ao excluir turma:", detail, err);
+      notice(`Não foi possível excluir a turma (${detail}).`, true);
+      delBtn.disabled = false;
+    }
+    return;
+  }
+
   const editBtn = e.target.closest("[data-edit-class]");
   if (!editBtn) return;
   if (!canManageClassesAndEnrollments()) {
