@@ -8,48 +8,61 @@
 </head>
 <body>
   <!-- TELA DE LOGIN -->
-  <section id="login-view" class="login-wrap">
+  <section id="login-view" class="login-wrap" aria-label="Tela de login">
+    <div class="login-hero-header">
+      <div class="login-brand-text">
+        <strong>Gestão Escolar Municipal</strong>
+        <span>Rede Municipal de Ensino</span>
+      </div>
+      <div class="login-brand-mark" aria-hidden="true">GE</div>
+    </div>
+
     <div class="login-stage">
-      <div class="login-visual">
-        <div class="login-hero-badge">
-          <div class="brand-mark">GE</div>
-          <div class="login-system-meta">
-            <strong>Gestão Escolar Municipal</strong>
-            <span>Plataforma integrada da rede de ensino</span>
+      <div class="login-visual" aria-hidden="true">
+        <div class="login-student-illustration">
+          <div class="student-head">
+            <div class="student-hair"></div>
+            <div class="student-band"></div>
+            <div class="student-face">
+              <span class="eye left"></span>
+              <span class="eye right"></span>
+              <span class="smile"></span>
+            </div>
+          </div>
+          <div class="student-shirt">
+            <div class="student-phone">
+              <span class="phone-dot"></span>
+            </div>
           </div>
         </div>
-        <div>
-          <p class="eyebrow light">Secretaria &amp; Unidades Escolares</p>
-          <h2 class="login-hero-title">Organização pedagógica, matrículas e Censo Escolar em um só lugar.</h2>
-          <p class="login-hero-copy">
-            Acesso controlado por perfil institucional e município licenciado.
-          </p>
-        </div>
-        <p class="tiny" style="color: rgba(255,255,255,0.75); margin: 0;">
-          Ambiente protegido · Autenticação institucional
-        </p>
       </div>
 
       <div class="login-card">
-        <div class="login-card-header">
-          <div>
-            <p class="eyebrow">Acesso ao Sistema</p>
-            <h1>Entrar</h1>
-            <p class="login-card-subbrand">Use seu CPF e senha (ou e-mail institucional)</p>
+        <div class="login-card-top">
+          <div class="login-institution-badge">
+            <span class="inst-title">GESTÃO ESCOLAR</span>
+            <span class="inst-sub">REDE MUNICIPAL</span>
           </div>
-          <div class="login-card-emblem">GE</div>
+          <div class="login-emblem-circle" aria-hidden="true">GE</div>
         </div>
 
-        <form id="login-form" class="form-grid" style="grid-template-columns: 1fr;">
-          <label>
-            CPF ou E-mail institucional
-            <input type="text" id="email" required placeholder="000.000.000-00 ou seu.email@educacao.gov.br" autocomplete="username">
+        <h1 class="login-system-title">Sistema de Gestão Escolar</h1>
+        <p class="login-system-subtitle">Acesso Institucional</p>
+
+        <form id="login-form" class="login-form-box">
+          <label class="login-field">
+            <span>Usuário:</span>
+            <input type="text" id="email" required placeholder="Usuário (CPF ou e-mail)" autocomplete="username">
           </label>
-          <label>
-            Senha
-            <input type="password" id="password" required placeholder="••••••••" autocomplete="current-password">
+          <label class="login-field">
+            <span>Senha:</span>
+            <input type="password" id="password" required placeholder="Senha" autocomplete="current-password">
           </label>
-          <button type="submit" class="primary full">Entrar no sistema</button>
+          <div class="login-helper-links">
+            <button type="button" id="forgot-password-btn" class="login-link-btn">Esqueceu sua senha?</button>
+            <button type="button" id="first-access-btn" class="login-link-btn">Primeiro acesso?</button>
+          </div>
+          <button type="submit" class="login-submit-btn">Entrar</button>
         </form>
         <p id="login-error" class="error"></p>
       </div>
@@ -88,12 +101,10 @@
           <span>🏫</span><span>Unidades escolares</span>
         </button>
 
-        <!-- BOTÃO PADRÃO DE ALUNOS PARA SECRETARIA -->
         <button type="button" class="nav-item" data-page="alunos" data-roles="secretaria">
           <span>🎓</span><span>Alunos</span>
         </button>
 
-        <!-- MENU SUSPENSO LATERAL NA OPÇÃO ALUNO (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
         <div class="sidebar-dropdown" id="sidebar-aluno-dropdown" data-roles="gestor,secretario_escolar">
           <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-aluno-toggle" aria-expanded="false">
             <span class="nav-item-left">
@@ -405,7 +416,7 @@
         </div>
       </section>
 
-      <!-- PÁGINA: CADASTRO DE ALUNO (MENU SUSPENSO ALUNO -> CADASTRO DE ALUNO) -->
+      <!-- PÁGINA: CADASTRO DE ALUNO -->
       <section id="page-cadastro-aluno" class="page hidden">
         <div class="panel">
           <div class="panel-head">
@@ -443,7 +454,7 @@
         </div>
       </section>
 
-      <!-- PÁGINA: GERENCIAR ALUNO (MENU SUSPENSO ALUNO -> GERENCIAR ALUNO) -->
+      <!-- PÁGINA: GERENCIAR ALUNO -->
       <section id="page-gerenciar-aluno" class="page hidden">
         <div class="panel">
           <div class="panel-head">
@@ -508,7 +519,7 @@
         </div>
       </section>
 
-      <!-- PÁGINA: TRANSFERÊNCIA NA REDE (MENU SUSPENSO ALUNO -> TRANSFERÊNCIA NA REDE) -->
+      <!-- PÁGINA: TRANSFERÊNCIA NA REDE -->
       <section id="page-transferencia-rede" class="page hidden">
         <div class="panel">
           <div class="panel-head">
@@ -558,7 +569,7 @@
         </div>
       </section>
 
-      <!-- PÁGINA: TRANSFERÊNCIA EXTERNA (MENU SUSPENSO ALUNO -> TRANSFERÊNCIA EXTERNA) -->
+      <!-- PÁGINA: TRANSFERÊNCIA EXTERNA -->
       <section id="page-transferencia-externa" class="page hidden">
         <div class="panel">
           <div class="panel-head">
@@ -828,7 +839,6 @@
 
       <!-- PÁGINA: MATRIZ CURRICULAR -->
       <section id="page-matriz" class="page hidden">
-        <!-- UPLOAD E MIGRAÇÃO DE MATRIZ POR MODALIDADE (EXCLUSIVO SECRETARIA DE EDUCAÇÃO) -->
         <div class="panel" id="curriculum-upload-panel" data-roles="secretaria">
           <div class="panel-head">
             <div>
@@ -995,7 +1005,6 @@
           </div>
         </div>
 
-        <!-- HISTÓRICO DE MIGRAÇÕES DE MATRIZ (EXCLUSIVO SECRETARIA DE EDUCAÇÃO) -->
         <div class="panel" id="curriculum-migrations-panel" data-roles="secretaria">
           <div class="panel-head">
             <div>
