@@ -1110,7 +1110,7 @@
             <div class="panel-head">
               <div>
                 <h3>Turmas cadastradas</h3>
-                <p class="muted small">Clique em uma turma para abrir a visão da turma selecionada ou altere o professor regente.</p>
+                <p class="muted small">Clique em uma turma para abrir diretamente os alunos da turma selecionada.</p>
               </div>
             </div>
             <div class="table-wrap">
@@ -1136,70 +1136,31 @@
           </div>
         </div>
 
-        <!-- VISÃO EXCLUSIVA DA TURMA SELECIONADA (SEM FORMULÁRIO DE CADASTRO) -->
-        <div id="turma-selecionada-view" class="turma-detail-layout hidden">
-          <aside class="turma-config-sidebar" aria-label="Configurações da turma">
-            <div class="turma-config-header">
-              <h3>CONFIGURAÇÕES TURMA</h3>
-              <button type="button" id="turma-back-btn" class="secondary small">← Turmas</button>
+        <!-- VISÃO DIRETA DA TURMA SELECIONADA (SEM MENU LATERAL DE ESCOLHA E SEM FORMULÁRIO DE CADASTRO) -->
+        <div id="turma-selecionada-view" class="panel hidden">
+          <div class="panel-head">
+            <div>
+              <h3 id="turma-selected-title">Alunos da turma</h3>
+              <p id="turma-selected-subtitle" class="muted small"></p>
             </div>
+            <button type="button" id="turma-back-btn" class="secondary small">← Voltar para turmas</button>
+          </div>
 
-            <nav class="turma-config-menu" id="turma-config-menu">
-              <button type="button" class="turma-config-item active" data-turma-tab="inicio">
-                <span class="turma-config-left">
-                  <span class="turma-config-icon">🏠</span>
-                  <span>Início</span>
-                </span>
-                <span class="turma-config-arrow">&rsaquo;</span>
-              </button>
-
-              <button type="button" class="turma-config-item" data-turma-tab="censo">
-                <span class="turma-config-left">
-                  <span class="turma-config-icon">📦</span>
-                  <span>Censo</span>
-                </span>
-                <span class="turma-config-arrow">&rsaquo;</span>
-              </button>
-
-              <button type="button" class="turma-config-item" data-turma-tab="alunos">
-                <span class="turma-config-left">
-                  <span class="turma-config-icon">⚡</span>
-                  <span>Gerenciar Alunos</span>
-                </span>
-                <span class="turma-config-arrow">&rsaquo;</span>
-              </button>
-
-              <button type="button" class="turma-config-item" data-turma-tab="professores">
-                <span class="turma-config-left">
-                  <span class="turma-config-icon">🎚</span>
-                  <span>Gerenciar Professores</span>
-                </span>
-                <span class="turma-config-arrow">&rsaquo;</span>
-              </button>
-
-              <button type="button" class="turma-config-item" data-turma-tab="monitores">
-                <span class="turma-config-left">
-                  <span class="turma-config-icon">🎮</span>
-                  <span>Gerenciar Monitores</span>
-                </span>
-                <span class="turma-config-arrow">&rsaquo;</span>
-              </button>
-
-              <button type="button" class="turma-config-item" data-turma-tab="sorteio">
-                <span class="turma-config-left">
-                  <span class="turma-config-icon">🔀</span>
-                  <span>Sorteio Eletrônico</span>
-                </span>
-                <span class="turma-config-arrow">&rsaquo;</span>
-              </button>
-            </nav>
-
-            <div class="turma-id-badge" id="turma-id-badge">
-              ID. Turma: <span id="turma-selected-id">—</span>
-            </div>
-          </aside>
-
-          <div class="turma-content-main" id="turma-selected-content"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Aluno</th>
+                  <th>CPF</th>
+                  <th>Nascimento</th>
+                  <th>PcD</th>
+                  <th>Responsável</th>
+                  <th>Matrícula</th>
+                </tr>
+              </thead>
+              <tbody id="turma-selected-students-body"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
