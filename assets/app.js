@@ -596,6 +596,22 @@ function setSidebarStudentDropdownOpen(open) {
   toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
+function setAuthViewVisibility(isAuthenticated) {
+  const loginEl = $("login-view");
+  const appEl = $("app-view");
+  if (loginEl) {
+    loginEl.classList.toggle("hidden", Boolean(isAuthenticated));
+    loginEl.style.setProperty("display", isAuthenticated ? "none" : "", isAuthenticated ? "important" : "");
+    loginEl.setAttribute("aria-hidden", isAuthenticated ? "true" : "false");
+  }
+  if (appEl) {
+    appEl.classList.toggle("hidden", !isAuthenticated);
+    appEl.style.setProperty("display", isAuthenticated ? "" : "none", !isAuthenticated ? "important" : "");
+    appEl.setAttribute("aria-hidden", isAuthenticated ? "false" : "true");
+  }
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
 function resetAppStateOnSignOut() {
   currentProfile = null;
   currentAuthEmail = "";
@@ -624,8 +640,7 @@ function resetAppStateOnSignOut() {
   $("curriculum-upload-preview-box")?.classList.add("hidden");
   $("notice")?.classList.add("hidden");
 
-  $("app-view")?.classList.add("hidden");
-  $("login-view")?.classList.remove("hidden");
+  setAuthViewVisibility(false);
   if ($("login-error")) $("login-error").textContent = "";
 }
 
@@ -693,8 +708,7 @@ function showApp(profile, user) {
     selectedSchoolId = profile.school_id || "";
   }
 
-  $("login-view").classList.add("hidden");
-  $("app-view").classList.remove("hidden");
+  setAuthViewVisibility(true);
   $("user-name").textContent = profile.full_name || formatCpf(profile.cpf) || user.email;
   updateRoleLabel();
   $("avatar").textContent = (profile.full_name || formatCpf(profile.cpf) || user.email || "U").charAt(0).toUpperCase();
@@ -4949,6 +4963,8 @@ $("save-attendance")?.addEventListener("click", async () => {
     notice("Não foi possível salvar a frequência.", true);
   }
 });
+
+setAuthViewVisibility(false);
 
 const today = getTodayIso();
 document.querySelectorAll('input[type="date"]').forEach(d => {
