@@ -1246,3 +1246,14 @@ body.auth-logged-out {
   overflow: hidden !important;
   pointer-events: none !important;
 }
+body.focused-class-view .sidebar,
+body.focused-class-view #app-view .sidebar {
+  display: none !important;
+  width: 0 !important;
+  min-width: 0 !important;
+}
+
+body.focused-class-view .app-shell,
+body.focused-class-view #app-view {
+  grid-template-columns: 1fr !important;
+}
