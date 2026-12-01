@@ -1227,22 +1227,9 @@ footer {
 }
 
 
-/* --- ISOLAMENTO ESTRITO ENTRE LOGIN E APP (EVITA VAZAMENTO NA ROLAGEM) --- */
-html.auth-logged-out,
-body.auth-logged-out {
-  overflow-x: hidden;
-  overflow-y: hidden;
-  height: 100%;
-}
-
-#login-view.hidden,
-#login-view[aria-hidden="true"],
-#app-view.hidden,
-#app-view[aria-hidden="true"] {
-  display: none !important;
-  visibility: hidden !important;
-  height: 0 !important;
-  min-height: 0 !important;
-  overflow: hidden !important;
-  pointer-events: none !important;
+/* --- PÁGINA DE DETALHE DA TURMA (3 COLUNAS RESPONSIVAS) --- */
+@media (max-width: 1120px) {
+  #page-detalhe-turma .class-hub-layout {
+    grid-template-columns: 1fr !important;
+  }
 }
