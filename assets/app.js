@@ -597,17 +597,21 @@ function setSidebarStudentDropdownOpen(open) {
 }
 
 function setAuthViewVisibility(isAuthenticated) {
+  const loggedIn = Boolean(isAuthenticated);
+  document.documentElement.classList.toggle("auth-logged-out", !loggedIn);
+  document.body?.classList.toggle("auth-logged-out", !loggedIn);
+
   const loginEl = $("login-view");
   const appEl = $("app-view");
   if (loginEl) {
-    loginEl.classList.toggle("hidden", Boolean(isAuthenticated));
-    loginEl.style.setProperty("display", isAuthenticated ? "none" : "", isAuthenticated ? "important" : "");
-    loginEl.setAttribute("aria-hidden", isAuthenticated ? "true" : "false");
+    loginEl.classList.toggle("hidden", loggedIn);
+    loginEl.style.setProperty("display", loggedIn ? "none" : "", loggedIn ? "important" : "");
+    loginEl.setAttribute("aria-hidden", loggedIn ? "true" : "false");
   }
   if (appEl) {
-    appEl.classList.toggle("hidden", !isAuthenticated);
-    appEl.style.setProperty("display", isAuthenticated ? "" : "none", !isAuthenticated ? "important" : "");
-    appEl.setAttribute("aria-hidden", isAuthenticated ? "false" : "true");
+    appEl.classList.toggle("hidden", !loggedIn);
+    appEl.style.setProperty("display", !loggedIn ? "none" : "", !loggedIn ? "important" : "");
+    appEl.setAttribute("aria-hidden", !loggedIn ? "true" : "false");
   }
   window.scrollTo({ top: 0, behavior: "auto" });
 }
