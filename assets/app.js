@@ -822,7 +822,12 @@ function go(page) {
 }
 
 document.querySelectorAll(".nav-item[data-page]").forEach(b => {
-  b.addEventListener("click", () => go(b.dataset.page));
+  b.addEventListener("click", () => {
+    if (b.dataset.page === "turmas") {
+      setClassesPageMode("default", null);
+    }
+    go(b.dataset.page);
+  });
 });
 
 $("sidebar-aluno-toggle")?.addEventListener("click", e => {
@@ -1551,6 +1556,133 @@ function getActiveStudentCountForClass(classId) {
   return activeStudentIds.size;
 }
 
+let activeInspectClassId = null;
+
+function getEnrolledStudentsForClass(classId) {
+  if (!classId) return [];
+  const studentById = new Map(cachedStudents.map(s => [s.id, s]));
+  const seenStudentIds = new Set();
+  const list = [];
+
+  for (const en of cachedEnrollments) {
+    if (en.class_id !== classId || en.status === "cancelada") continue;
+    const stu = en.students || studentById.get(en.student_id);
+    if (!stu) continue;
+    const key = stu.id || en.student_id;
+    if (key && seenStudentIds.has(key)) continue;
+    if (key) seenStudentIds.add(key);
+
+    list.push({
+      id: stu.id || en.student_id || "",
+      full_name: stu.full_name || "Estudante sem nome",
+      cpf: stu.cpf || "",
+      birth_date: stu.birth_date || "",
+      is_pcd: isPcdStudent(stu),
+      guardian_name: stu.guardian_name || "",
+      guardian_phone: stu.guardian_phone || "",
+      enrollment_status: en.status || "ativa",
+      school_year: en.school_year || ""
+    });
+  }
+
+  return list.sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || ""), "pt-BR"));
+}
+
+function setClassesPageMode(mode = "default", classId = null) {
+  const pageClasses = $("page-turmas");
+  if (!pageClasses) return;
+
+  const panels = Array.from(pageClasses.querySelectorAll(":scope > .panel"));
+  const createPanel = panels[0] || null;
+  const listPanel = panels[1] || null;
+  let detailPanel = $("school-class-students-panel");
+
+  if (!detailPanel) {
+    detailPanel = document.createElement("div");
+    detailPanel.id = "school-class-students-panel";
+    detailPanel.className = "panel hidden";
+    pageClasses.appendChild(detailPanel);
+  }
+
+  if (mode === "students-only" && isSchoolUnitProfile() && classId) {
+    activeInspectClassId = classId;
+    const cls = getScopedClasses().find(c => c.id === classId) || cachedClasses.find(c => c.id === classId);
+    if (!cls) {
+      setClassesPageMode("default", null);
+      return;
+    }
+
+    if (createPanel) createPanel.classList.add("hidden");
+    if (listPanel) listPanel.classList.add("hidden");
+    detailPanel.classList.remove("hidden");
+
+    const enrolledStudents = getEnrolledStudentsForClass(cls.id);
+    const tipo = isAeeClass(cls) ? "AEE" : "Regular";
+    const classTitle = [
+      cls.class_code ? `[${cls.class_code}]` : "",
+      cls.name || "Turma",
+      cls.class_complement ? `(${cls.class_complement})` : ""
+    ].filter(Boolean).join(" ");
+    const metaLine = [cls.grade_level, cls.shift, tipo, cls.school_year ? `Ano ${cls.school_year}` : ""]
+      .filter(Boolean)
+      .join(" · ");
+
+    detailPanel.innerHTML = `
+      <div class="panel-head">
+        <div>
+          <h3>Alunos matriculados — ${escapeHtml(classTitle)}</h3>
+          <p class="muted small">${escapeHtml(metaLine)} · ${formatCount(enrolledStudents.length)} aluno(s) matriculado(s)</p>
+        </div>
+        <button type="button" id="back-to-school-classes-list" class="secondary small">Voltar para turmas</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Aluno</th>
+              <th>CPF</th>
+              <th>Nascimento</th>
+              <th>PcD</th>
+              <th>Responsável</th>
+              <th>Matrícula</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${enrolledStudents.map(st => `<tr>
+              <td><strong>${escapeHtml(st.full_name)}</strong></td>
+              <td>${escapeHtml(formatCpf(st.cpf))}</td>
+              <td>${escapeHtml(st.birth_date ? formatBrDate(st.birth_date) : "—")}</td>
+              <td>${st.is_pcd ? "Sim" : "Não"}</td>
+              <td>${escapeHtml(st.guardian_name || "—")}</td>
+              <td>${escapeHtml(st.enrollment_status === "ativa" ? "Ativa" : (st.enrollment_status || "Ativa"))}</td>
+            </tr>`).join("") || '<tr><td colspan="6">Nenhum aluno matriculado nesta turma.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    $("back-to-school-classes-list")?.addEventListener("click", () => {
+      setClassesPageMode("default", null);
+    });
+    return;
+  }
+
+  activeInspectClassId = null;
+  detailPanel.classList.add("hidden");
+  detailPanel.innerHTML = "";
+  if (createPanel) createPanel.classList.remove("hidden");
+  if (listPanel) listPanel.classList.remove("hidden");
+}
+
+function openClassStudentsView(classId) {
+  if (!isSchoolUnitProfile() || !classId) {
+    go("turmas");
+    return;
+  }
+  go("turmas");
+  setClassesPageMode("students-only", classId);
+}
+
 function renderSchoolClassesQuickSpace(scopedClasses = getScopedClasses()) {
   const standardGrid = $("standard-quick-grid");
   const classesSpace = $("school-classes-panel-space");
@@ -1571,10 +1703,10 @@ function renderSchoolClassesQuickSpace(scopedClasses = getScopedClasses()) {
   standardGrid.classList.add("hidden");
   classesSpace.classList.remove("hidden");
   if (titleEl) titleEl.textContent = "Turmas da escola";
-  if (subtitleEl) subtitleEl.textContent = "";
+  if (subtitleEl) subtitleEl.textContent = "Clique na turma para visualizar apenas os alunos matriculados.";
 
   if (!scopedClasses.length) {
-    classesSpace.innerHTML = "";
+    classesSpace.innerHTML = '<p class="muted small">Nenhuma turma cadastrada para esta unidade escolar.</p>';
     return;
   }
 
@@ -1586,15 +1718,15 @@ function renderSchoolClassesQuickSpace(scopedClasses = getScopedClasses()) {
       .join(" · ");
     const codeBadge = cls.class_code ? `[${cls.class_code}] ` : "";
 
-    return `<button type="button" class="quick" data-goto="turmas">
+    return `<button type="button" class="quick" data-inspect-class="${escapeHtml(cls.id)}">
       <b>🧩</b>
       <strong>${escapeHtml(codeBadge + (cls.name || "Turma"))}</strong>
       <span>${escapeHtml(details)}</span>
     </button>`;
   }).join("") + `</div>`;
 
-  classesSpace.querySelectorAll("[data-goto]").forEach(btn => {
-    btn.addEventListener("click", () => go(btn.dataset.goto));
+  classesSpace.querySelectorAll("[data-inspect-class]").forEach(btn => {
+    btn.addEventListener("click", () => openClassStudentsView(btn.dataset.inspectClass));
   });
 }
 
