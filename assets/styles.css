@@ -1056,11 +1056,86 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* --- BLOCOS DO CENSO ESCOLAR --- */
-.census-modules-grid {
+/* --- BLOCOS DO CENSO ESCOLAR (GRADE 3 COLUNAS + CARTÕES VERDES CENTRALIZADOS) --- */
+.census-modules-grid,
+#school-census-modules-grid,
+#census-modules-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.census-modules-grid .quick,
+#school-census-modules-grid .quick,
+#census-modules-grid .quick {
+  background: #dff0d8;
+  border: 1px solid #cde4c4;
+  border-radius: 6px;
+  min-height: 92px;
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  box-shadow: 0 1px 2px rgba(20, 40, 20, 0.04);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+}
+
+.census-modules-grid .quick:hover,
+#school-census-modules-grid .quick:hover,
+#census-modules-grid .quick:hover {
+  background: #d3e9ca;
+  border-color: #b4d6a8;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(28, 40, 32, 0.08);
+}
+
+/* Ícone superior centralizado (suporta <b>, <i> ou <svg>) */
+.census-modules-grid .quick b,
+.census-modules-grid .quick i,
+.census-modules-grid .quick svg,
+#school-census-modules-grid .quick b,
+#school-census-modules-grid .quick i,
+#school-census-modules-grid .quick svg,
+#census-modules-grid .quick b,
+#census-modules-grid .quick i,
+#census-modules-grid .quick svg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.65rem;
+  line-height: 1;
+  color: #2f3330;
+  margin: 0;
+}
+
+.census-modules-grid .quick svg,
+#school-census-modules-grid .quick svg,
+#census-modules-grid .quick svg {
+  width: 28px;
+  height: 28px;
+  fill: currentColor;
+}
+
+/* Título do bloco centralizado logo abaixo do ícone */
+.census-modules-grid .quick strong,
+#school-census-modules-grid .quick strong,
+#census-modules-grid .quick strong {
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #2d342e;
+  text-align: center;
+  margin: 0;
+}
+
+/* Oculta o texto secundário extra para manter apenas ícone + título como na referência */
+.census-modules-grid .quick span,
+#school-census-modules-grid .quick span,
+#census-modules-grid .quick span {
+  display: none;
 }
 
 /* --- FREQUÊNCIA (DIÁRIO) --- */
@@ -1306,6 +1381,12 @@ footer {
   .login-card {
     padding: 24px 20px;
   }
+
+  .census-modules-grid,
+  #school-census-modules-grid,
+  #census-modules-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 860px) {
@@ -1364,6 +1445,14 @@ footer {
   }
 
   .turma-settings-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 540px) {
+  .census-modules-grid,
+  #school-census-modules-grid,
+  #census-modules-grid {
     grid-template-columns: 1fr;
   }
 }
