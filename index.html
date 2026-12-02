@@ -1,398 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="auth-logged-out">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gestão Escolar Municipal</title>
   <link rel="stylesheet" href="assets/styles.css">
-  <style>
-    /* Garante o layout idêntico à referência mesmo se houver cache do CSS externo */
-    html.auth-logged-out,
-    body.auth-logged-out {
-      overflow-x: hidden;
-      overflow-y: hidden;
-      height: 100%;
-    }
-
-    #login-view.hidden,
-    #login-view[aria-hidden="true"],
-    #app-view.hidden,
-    #app-view[aria-hidden="true"] {
-      display: none !important;
-      visibility: hidden !important;
-      height: 0 !important;
-      min-height: 0 !important;
-      overflow: hidden !important;
-      pointer-events: none !important;
-    }
-
-    #login-view.login-wrap {
-      min-height: 100vh !important;
-      width: 100% !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      padding: 24px !important;
-      position: relative !important;
-      overflow: hidden !important;
-      background-color: #1589d8 !important;
-      background-image:
-        radial-gradient(circle at 20% 25%, rgba(255, 255, 255, 0.08) 0%, transparent 45%),
-        radial-gradient(circle at 80% 75%, rgba(0, 55, 110, 0.16) 0%, transparent 50%),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.12' stroke-width='1.5'%3E%3Crect x='18' y='20' width='26' height='32' rx='3'/%3E%3Cline x1='24' y1='28' x2='38' y2='28'/%3E%3Cline x1='24' y1='35' x2='38' y2='35'/%3E%3Ccircle cx='115' cy='34' r='14'/%3E%3Cpath d='M101 34h28M115 20v28'/%3E%3Cpolygon points='70,85 88,76 106,85 88,94'/%3E%3Cpath d='M76 89v10c0 4 24 4 24 0V89'/%3E%3Cpath d='M28 125l18-18 6 6-18 18-8 2z'/%3E%3Crect x='118' y='112' width='36' height='24' rx='3'/%3E%3Cpath d='M112 136h48'/%3E%3Ccircle cx='65' cy='148' r='10'/%3E%3Cpath d='M65 133v4M65 159v4M50 148h4M76 148h4'/%3E%3C/g%3E%3C/svg%3E") !important;
-      background-repeat: repeat !important;
-      background-size: auto, auto, 180px 180px !important;
-      box-sizing: border-box !important;
-    }
-
-    #login-view .login-container {
-      width: 100% !important;
-      max-width: 1140px !important;
-      min-height: 580px !important;
-      display: grid !important;
-      grid-template-columns: 1fr 1fr !important;
-      align-items: center !important;
-      gap: 32px !important;
-      margin: 0 auto !important;
-    }
-
-    #login-view .login-left-panel {
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      width: 100% !important;
-      height: 100% !important;
-    }
-
-    #login-view .login-student-showcase {
-      width: 100% !important;
-      max-width: 440px !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-    }
-
-    #login-view .login-student-photo {
-      width: 100% !important;
-      max-height: 560px !important;
-      object-fit: contain !important;
-      display: block !important;
-      filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.22)) !important;
-    }
-
-    #login-view .login-student-fallback {
-      width: 100% !important;
-      max-width: 380px !important;
-      padding: 40px 28px !important;
-      border-radius: 20px !important;
-      background: rgba(255, 255, 255, 0.14) !important;
-      border: 1px solid rgba(255, 255, 255, 0.28) !important;
-      backdrop-filter: blur(6px) !important;
-      color: #ffffff !important;
-      flex-direction: column !important;
-      align-items: center !important;
-      text-align: center !important;
-      gap: 14px !important;
-      box-shadow: 0 16px 36px rgba(0, 45, 90, 0.18) !important;
-    }
-
-    #login-view .student-badge-circle {
-      width: 84px !important;
-      height: 84px !important;
-      border-radius: 50% !important;
-      background: #facc15 !important;
-      color: #1e293b !important;
-      font-size: 2.4rem !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18) !important;
-    }
-
-    #login-view .student-badge-title {
-      margin: 0 !important;
-      font-size: 1.35rem !important;
-      font-weight: 800 !important;
-      color: #ffffff !important;
-    }
-
-    #login-view .student-badge-sub {
-      margin: 0 !important;
-      font-size: 0.92rem !important;
-      line-height: 1.45 !important;
-      color: rgba(255, 255, 255, 0.92) !important;
-    }
-
-    #login-view .login-right-panel {
-      display: flex !important;
-      flex-direction: column !important;
-      align-items: center !important;
-      justify-content: center !important;
-      gap: 18px !important;
-      width: 100% !important;
-    }
-
-    #login-view .login-top-brand {
-      display: flex !important;
-      flex-direction: row !important;
-      align-items: center !important;
-      justify-content: center !important;
-      gap: 14px !important;
-      color: #ffffff !important;
-    }
-
-    #login-view .login-top-brand-text {
-      display: flex !important;
-      flex-direction: column !important;
-      text-align: right !important;
-      font-size: 0.78rem !important;
-      line-height: 1.25 !important;
-      font-weight: 500 !important;
-      color: rgba(255, 255, 255, 0.95) !important;
-    }
-
-    #login-view .login-top-bubble {
-      display: flex !important;
-      flex-direction: row !important;
-      align-items: center !important;
-      gap: 10px !important;
-    }
-
-    #login-view .bubble-icon {
-      width: 64px !important;
-      height: 54px !important;
-      border-radius: 50% !important;
-      background: #ffffff !important;
-      border: 3px solid #ffffff !important;
-      box-shadow: 0 0 0 3px #1589d8, 0 0 0 5px rgba(255, 255, 255, 0.85) !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      gap: 5px !important;
-      position: relative !important;
-    }
-
-    #login-view .bubble-icon::after {
-      content: "" !important;
-      position: absolute !important;
-      bottom: -6px !important;
-      left: 12px !important;
-      width: 12px !important;
-      height: 12px !important;
-      background: #ffffff !important;
-      transform: rotate(25deg) !important;
-      border-bottom-left-radius: 3px !important;
-    }
-
-    #login-view .bubble-icon .dot {
-      width: 9px !important;
-      height: 9px !important;
-      border-radius: 50% !important;
-      display: inline-block !important;
-    }
-
-    #login-view .bubble-icon .dot-pink { background: #e11d48 !important; }
-    #login-view .bubble-icon .dot-orange { background: #f59e0b !important; }
-    #login-view .bubble-icon .dot-blue { background: #0284c7 !important; }
-
-    #login-view .bubble-title {
-      display: flex !important;
-      flex-direction: column !important;
-      line-height: 0.95 !important;
-      color: #ffffff !important;
-    }
-
-    #login-view .bubble-title strong,
-    #login-view .bubble-title span {
-      font-size: 1.55rem !important;
-      font-weight: 800 !important;
-      letter-spacing: -0.02em !important;
-      color: #ffffff !important;
-    }
-
-    #login-view .login-card {
-      width: 100% !important;
-      max-width: 440px !important;
-      background: #eaedf0 !important;
-      border-radius: 12px !important;
-      padding: 28px 34px 32px !important;
-      box-shadow: 0 12px 30px rgba(0, 35, 75, 0.25) !important;
-      border: 1px solid rgba(255, 255, 255, 0.65) !important;
-      display: flex !important;
-      flex-direction: column !important;
-      gap: 18px !important;
-    }
-
-    #login-view .login-card-logos {
-      display: flex !important;
-      flex-direction: row !important;
-      align-items: center !important;
-      justify-content: center !important;
-      gap: 12px !important;
-      padding-bottom: 4px !important;
-    }
-
-    #login-view .login-org-text {
-      display: flex !important;
-      flex-direction: column !important;
-      text-align: right !important;
-      line-height: 1.15 !important;
-      color: #1f2937 !important;
-    }
-
-    #login-view .login-org-text span {
-      font-size: 0.68rem !important;
-      font-weight: 600 !important;
-      letter-spacing: 0.04em !important;
-    }
-
-    #login-view .login-org-text strong {
-      font-size: 0.85rem !important;
-      font-weight: 800 !important;
-    }
-
-    #login-view .login-org-divider {
-      width: 1px !important;
-      height: 28px !important;
-      background: #cbd5e1 !important;
-    }
-
-    #login-view .login-org-city {
-      display: flex !important;
-      flex-direction: column !important;
-      line-height: 1.15 !important;
-      color: #111827 !important;
-    }
-
-    #login-view .login-org-city strong {
-      font-size: 0.92rem !important;
-      font-weight: 900 !important;
-      letter-spacing: 0.02em !important;
-    }
-
-    #login-view .login-org-city span {
-      font-size: 0.56rem !important;
-      font-weight: 600 !important;
-      color: #4b5563 !important;
-      letter-spacing: 0.03em !important;
-    }
-
-    #login-view .login-card-emblem {
-      width: 42px !important;
-      height: 46px !important;
-      border-radius: 8px 8px 18px 18px !important;
-      background: linear-gradient(135deg, #1d4ed8 0%, #0e3a75 100%) !important;
-      color: #facc15 !important;
-      border: 2px solid #facc15 !important;
-      font-weight: 900 !important;
-      font-size: 0.95rem !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      flex-shrink: 0 !important;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14) !important;
-    }
-
-    #login-view .login-card-headings {
-      text-align: center !important;
-      display: flex !important;
-      flex-direction: column !important;
-      gap: 8px !important;
-    }
-
-    #login-view .login-card-headings h1 {
-      margin: 0 !important;
-      font-size: 1.25rem !important;
-      font-weight: 700 !important;
-      color: #0e3a75 !important;
-    }
-
-    #login-view .login-card-headings h2 {
-      margin: 0 !important;
-      font-size: 1.15rem !important;
-      font-weight: 700 !important;
-      color: #0e3a75 !important;
-    }
-
-    #login-view .login-form-fields {
-      width: 100% !important;
-      max-width: 310px !important;
-      margin: 0 auto !important;
-      display: flex !important;
-      flex-direction: column !important;
-      gap: 12px !important;
-    }
-
-    #login-view .login-form-fields label {
-      display: flex !important;
-      flex-direction: column !important;
-      gap: 5px !important;
-      font-size: 0.9rem !important;
-      font-weight: 500 !important;
-      color: #0e3a75 !important;
-      text-align: left !important;
-    }
-
-    #login-view .login-form-fields input {
-      width: 100% !important;
-      height: 38px !important;
-      padding: 8px 12px !important;
-      border: 1px solid #cbd5e1 !important;
-      border-radius: 3px !important;
-      background: #ffffff !important;
-      color: #1e293b !important;
-      font-size: 0.88rem !important;
-      box-sizing: border-box !important;
-    }
-
-    #login-view .login-form-fields input:focus {
-      outline: none !important;
-      border-color: #1589d8 !important;
-      box-shadow: 0 0 0 3px rgba(21, 137, 216, 0.18) !important;
-    }
-
-    #login-view .login-links {
-      display: flex !important;
-      flex-direction: column !important;
-      gap: 6px !important;
-      margin-top: 2px !important;
-      text-align: left !important;
-    }
-
-    #login-view .login-links a {
-      font-size: 0.78rem !important;
-      color: #1c4e9c !important;
-      text-decoration: underline !important;
-      width: fit-content !important;
-    }
-
-    #login-view .login-submit-btn {
-      margin-top: 8px !important;
-      width: 100% !important;
-      height: 40px !important;
-      border: none !important;
-      border-radius: 4px !important;
-      background: #4fb045 !important;
-      color: #ffffff !important;
-      font-size: 0.92rem !important;
-      font-weight: 600 !important;
-      cursor: pointer !important;
-    }
-
-    #login-view .login-submit-btn:hover {
-      background: #429839 !important;
-    }
-
-    @media (max-width: 900px) {
-      #login-view .login-container {
-        grid-template-columns: 1fr !important;
-        min-height: auto !important;
-      }
-      #login-view .login-left-panel {
-        display: none !important;
-      }
-    }
-  </style>
 </head>
 <body class="auth-logged-out">
   <!-- TELA DE LOGIN -->
@@ -1069,15 +681,23 @@
           </div>
           <form id="class-form" class="form-grid">
             <label>Nome da turma *<input type="text" name="name" required placeholder="Ex.: 1º Ano A ou Sala de AEE"></label>
-            <label>Tipo de turma *
-              <select name="class_type" required>
-                <option value="regular">Regular</option>
-                <option value="aee">AEE (Atendimento Educacional Especializado)</option>
-                <option value="complementar">Atividade Complementar</option>
+            <label>Complemento da turma<input type="text" name="class_complement" placeholder="Ex.: Sala 02 / Bloco B"></label>
+            <label>Modalidade / Tipo *
+              <select name="modality" required>
+                <option value="Regular">Regular</option>
+                <option value="Educação Especial">Educação Especial (AEE)</option>
+                <option value="EJA">EJA</option>
+                <option value="Atividade Complementar">Atividade Complementar</option>
               </select>
             </label>
-            <label>Etapa / Modalidade *
-              <select name="stage" required>
+            <label>Atendimento AEE? *
+              <select name="aee_service" required>
+                <option value="Não">Não</option>
+                <option value="Sim">Sim</option>
+              </select>
+            </label>
+            <label>Etapa / Série *
+              <select name="grade_level" id="class-grade-level" required>
                 <option value="Educação Infantil">Educação Infantil</option>
                 <option value="Ensino Fundamental I (1º ao 5º ano)">Ensino Fundamental I (1º ao 5º ano)</option>
                 <option value="Ensino Fundamental II (6º ao 9º ano)">Ensino Fundamental II (6º ao 9º ano)</option>
@@ -1087,14 +707,17 @@
             </label>
             <label>Turno *
               <select name="shift" required>
-                <option value="Manhã">Manhã</option>
-                <option value="Tarde">Tarde</option>
-                <option value="Noite">Noite</option>
+                <option value="Matutino">Matutino</option>
+                <option value="Vespertino">Vespertino</option>
+                <option value="Noturno">Noturno</option>
                 <option value="Integral">Integral</option>
               </select>
             </label>
+            <label>Horário início<input type="time" name="start_time"></label>
+            <label>Horário término<input type="time" name="end_time"></label>
             <label>Ano letivo *<input type="number" name="school_year" id="class-school-year" required></label>
-            <label>Capacidade de vagas<input type="number" name="capacity" value="25" min="1"></label>
+            <label>Capacidade de vagas<input type="number" name="max_students" value="30" min="1"></label>
+            <label>Professor(a) regente<select name="teacher_id" id="class-teacher"></select></label>
             <label>Unidade escolar<select name="school_id" id="class-school"></select></label>
             <button type="submit" class="primary">Salvar nova turma</button>
           </form>
@@ -1119,15 +742,23 @@
             <form id="edit-class-form" class="form-grid">
               <input type="hidden" name="id" id="edit-class-id">
               <label>Nome da turma *<input type="text" name="name" id="edit-class-name" required></label>
-              <label>Tipo de turma *
-                <select name="class_type" id="edit-class-type" required>
-                  <option value="regular">Regular</option>
-                  <option value="aee">AEE (Atendimento Educacional Especializado)</option>
-                  <option value="complementar">Atividade Complementar</option>
+              <label>Complemento<input type="text" name="class_complement" id="edit-class-complement"></label>
+              <label>Modalidade *
+                <select name="modality" id="edit-class-modality" required>
+                  <option value="Regular">Regular</option>
+                  <option value="Educação Especial">Educação Especial (AEE)</option>
+                  <option value="EJA">EJA</option>
+                  <option value="Atividade Complementar">Atividade Complementar</option>
                 </select>
               </label>
-              <label>Etapa / Modalidade *
-                <select name="stage" id="edit-class-stage" required>
+              <label>Atendimento AEE? *
+                <select name="aee_service" id="edit-class-aee-service" required>
+                  <option value="Não">Não</option>
+                  <option value="Sim">Sim</option>
+                </select>
+              </label>
+              <label>Etapa / Série *
+                <select name="grade_level" id="edit-class-grade-level" required>
                   <option value="Educação Infantil">Educação Infantil</option>
                   <option value="Ensino Fundamental I (1º ao 5º ano)">Ensino Fundamental I (1º ao 5º ano)</option>
                   <option value="Ensino Fundamental II (6º ao 9º ano)">Ensino Fundamental II (6º ao 9º ano)</option>
@@ -1137,15 +768,18 @@
               </label>
               <label>Turno *
                 <select name="shift" id="edit-class-shift" required>
-                  <option value="Manhã">Manhã</option>
-                  <option value="Tarde">Tarde</option>
-                  <option value="Noite">Noite</option>
+                  <option value="Matutino">Matutino</option>
+                  <option value="Vespertino">Vespertino</option>
+                  <option value="Noturno">Noturno</option>
                   <option value="Integral">Integral</option>
                 </select>
               </label>
-              <label>Ano letivo *<input type="number" name="school_year" id="edit-class-year" required></label>
-              <label>Capacidade de vagas<input type="number" name="capacity" id="edit-class-capacity" min="1"></label>
-              <div class="inline-controls">
+              <label>Horário início<input type="time" name="start_time" id="edit-class-start-time"></label>
+              <label>Horário término<input type="time" name="end_time" id="edit-class-end-time"></label>
+              <label>Ano letivo *<input type="number" name="school_year" id="edit-class-school-year" required></label>
+              <label>Capacidade de vagas<input type="number" name="max_students" id="edit-class-max-students" min="1"></label>
+              <label>Professor(a) regente<select name="teacher_id" id="edit-class-teacher"></select></label>
+              <div class="inline-controls" style="grid-column: 1 / -1;">
                 <button type="submit" class="primary small">Salvar alterações da turma</button>
                 <button type="button" id="cancel-edit-class" class="secondary small">Cancelar</button>
               </div>
@@ -1172,6 +806,7 @@
                   <th>Turno</th>
                   <th>Ano</th>
                   <th>Vagas</th>
+                  <th>Professor(a)</th>
                   <th>Ações</th>
                 </tr>
               </thead>
@@ -1889,259 +1524,6 @@
     </div>
   </div>
 
-  <script>
-    (function () {
-      const ALLOWED_CLASS_ROLES = ['gestor', 'secretario_escolar'];
-
-      let pendingDeleteRow = null;
-      let pendingDeleteClassId = '';
-      let pendingDeleteClassName = '';
-
-      function getCurrentUserRole() {
-        try {
-          const rawRole = (document.getElementById('user-role')?.textContent || '').trim().toLowerCase();
-          if (rawRole.includes('gestor')) return 'gestor';
-          if (rawRole.includes('secretário') || rawRole.includes('secretario')) return 'secretario_escolar';
-          for (const key of Object.keys(localStorage)) {
-            if (/user|session|auth|profile/i.test(key)) {
-              const val = localStorage.getItem(key);
-              if (!val) continue;
-              try {
-                const parsed = JSON.parse(val);
-                const role = (parsed?.role || parsed?.user?.role || parsed?.perfil || '').toString().toLowerCase();
-                if (role) return role;
-              } catch (_) {}
-            }
-          }
-          return rawRole;
-        } catch (_) {
-          return '';
-        }
-      }
-
-      function isAuthorizedClassManager() {
-        const role = getCurrentUserRole();
-        return ALLOWED_CLASS_ROLES.includes(role);
-      }
-
-      function showNoticeMessage(msg) {
-        const notice = document.getElementById('notice');
-        if (notice) {
-          notice.textContent = msg;
-          notice.classList.remove('hidden');
-        }
-      }
-
-      function removeClassFromLocalStorage(classId, className) {
-        if (!classId && !className) return;
-        for (const key of Object.keys(localStorage)) {
-          const raw = localStorage.getItem(key);
-          if (!raw || (!raw.startsWith('{') && !raw.startsWith('['))) continue;
-          try {
-            const parsed = JSON.parse(raw);
-            let changed = false;
-
-            const filterList = (arr) => {
-              if (!Array.isArray(arr)) return arr;
-              return arr.filter((item) => {
-                if (!item || typeof item !== 'object') return true;
-                const idMatch = classId && String(item.id ?? item.class_id ?? item.turma_id ?? '') === String(classId);
-                const nameMatch = !classId && className && String(item.name ?? item.nome ?? item.turma ?? '').trim() === String(className).trim();
-                if (idMatch || nameMatch) {
-                  changed = true;
-                  return false;
-                }
-                return true;
-              });
-            };
-
-            if (Array.isArray(parsed)) {
-              const nextArr = filterList(parsed);
-              if (changed) localStorage.setItem(key, JSON.stringify(nextArr));
-            } else if (parsed && typeof parsed === 'object') {
-              for (const prop of ['classes', 'turmas', 'school_classes', 'data']) {
-                if (Array.isArray(parsed[prop])) {
-                  parsed[prop] = filterList(parsed[prop]);
-                }
-              }
-              if (parsed.data && typeof parsed.data === 'object') {
-                for (const prop of ['classes', 'turmas', 'school_classes']) {
-                  if (Array.isArray(parsed.data[prop])) {
-                    parsed.data[prop] = filterList(parsed.data[prop]);
-                  }
-                }
-              }
-              if (changed) localStorage.setItem(key, JSON.stringify(parsed));
-            }
-          } catch (_) {}
-        }
-      }
-
-      function ensureDeleteButtonsOnRows() {
-        const tbody = document.getElementById('manage-classes-body');
-        if (!tbody) return;
-
-        tbody.querySelectorAll('tr').forEach((tr) => {
-          const cells = tr.querySelectorAll('td');
-          if (!cells.length) return;
-          const actionCell = cells[cells.length - 1];
-          if (!actionCell || actionCell.querySelector('.btn-excluir-turma')) return;
-
-          const classId = (cells[0]?.textContent || '').trim();
-          const className = (cells[1]?.textContent || '').trim();
-
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'secondary small btn-excluir-turma';
-          delBtn.dataset.classId = classId;
-          delBtn.dataset.className = className;
-          delBtn.style.color = '#b91c1c';
-          delBtn.style.borderColor = '#fca5a5';
-          delBtn.style.marginLeft = '6px';
-          delBtn.textContent = 'Excluir';
-
-          actionCell.appendChild(delBtn);
-        });
-      }
-
-      function openDeleteClassBox(btn, tr) {
-        if (!isAuthorizedClassManager()) {
-          showNoticeMessage('Acesso restrito a Gestor escolar e Secretário escolar.');
-          return;
-        }
-        const cells = tr ? tr.querySelectorAll('td') : [];
-        pendingDeleteRow = tr || null;
-        pendingDeleteClassId = btn.dataset.classId || (cells[0]?.textContent || '').trim();
-        pendingDeleteClassName = btn.dataset.className || (cells[1]?.textContent || '').trim();
-
-        const box = document.getElementById('delete-class-box');
-        const summary = document.getElementById('delete-class-summary');
-        const editBox = document.getElementById('edit-class-box');
-        if (editBox) editBox.classList.add('hidden');
-
-        if (summary) {
-          const label = pendingDeleteClassName
-            ? `"${pendingDeleteClassName}"${pendingDeleteClassId ? ` (ID: ${pendingDeleteClassId})` : ''}`
-            : `ID ${pendingDeleteClassId}`;
-          summary.textContent = `Deseja realmente excluir a turma ${label}? Esta ação removerá a turma da listagem.`;
-        }
-        if (box) {
-          box.classList.remove('hidden');
-          box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-      }
-
-      function closeDeleteClassBox() {
-        const box = document.getElementById('delete-class-box');
-        if (box) box.classList.add('hidden');
-        pendingDeleteRow = null;
-        pendingDeleteClassId = '';
-        pendingDeleteClassName = '';
-      }
-
-      function focusManageClassesPage() {
-        if (!isAuthorizedClassManager()) return false;
-
-        const targetPage = document.getElementById('page-gerenciar-turma');
-        if (!targetPage) return false;
-
-        document.querySelectorAll('.page').forEach((sec) => {
-          sec.classList.toggle('hidden', sec.id !== 'page-gerenciar-turma');
-        });
-
-        document.querySelectorAll('#main-nav .nav-item, #main-nav .sidebar-subitem').forEach((btn) => {
-          btn.classList.remove('active');
-        });
-
-        const manageBtn = document.querySelector('#main-nav .sidebar-subitem[data-page="gerenciar-turma"]');
-        if (manageBtn) {
-          manageBtn.classList.add('active');
-        }
-
-        const dropdown = document.getElementById('sidebar-turmas-dropdown');
-        const toggle = document.getElementById('sidebar-turmas-toggle');
-        const submenu = document.getElementById('sidebar-turmas-submenu');
-        if (dropdown && toggle && submenu) {
-          toggle.classList.add('active');
-          toggle.setAttribute('aria-expanded', 'true');
-          submenu.classList.remove('hidden');
-        }
-
-        const titleEl = document.getElementById('page-title');
-        if (titleEl) {
-          titleEl.textContent = 'Gerenciar turma';
-        }
-
-        const searchInput = document.getElementById('manage-class-search');
-        if (searchInput) {
-          searchInput.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-
-        ensureDeleteButtonsOnRows();
-        targetPage.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return true;
-      }
-
-      const manageClassesTbody = document.getElementById('manage-classes-body');
-      if (manageClassesTbody) {
-        const observer = new MutationObserver(() => {
-          ensureDeleteButtonsOnRows();
-        });
-        observer.observe(manageClassesTbody, { childList: true, subtree: true });
-        ensureDeleteButtonsOnRows();
-      }
-
-      document.addEventListener('click', function (event) {
-        const subitem = event.target.closest('#sidebar-turmas-submenu .sidebar-subitem[data-page="gerenciar-turma"]');
-        if (subitem) {
-          if (!isAuthorizedClassManager()) {
-            event.preventDefault();
-            event.stopPropagation();
-            showNoticeMessage('Acesso restrito a Gestor escolar e Secretário escolar.');
-            return;
-          }
-
-          setTimeout(() => {
-            focusManageClassesPage();
-          }, 0);
-          return;
-        }
-
-        const deleteTrigger = event.target.closest('#manage-classes-body .btn-excluir-turma, #manage-classes-body [data-action="delete-class"], #manage-classes-body [data-delete-class]');
-        if (deleteTrigger) {
-          event.preventDefault();
-          event.stopPropagation();
-          const tr = deleteTrigger.closest('tr');
-          openDeleteClassBox(deleteTrigger, tr);
-          return;
-        }
-
-        if (event.target.closest('#cancel-delete-class-btn')) {
-          event.preventDefault();
-          closeDeleteClassBox();
-          return;
-        }
-
-        if (event.target.closest('#confirm-delete-class-btn')) {
-          event.preventDefault();
-          if (!isAuthorizedClassManager()) {
-            showNoticeMessage('Acesso restrito a Gestor escolar e Secretário escolar.');
-            closeDeleteClassBox();
-            return;
-          }
-
-          if (pendingDeleteRow && pendingDeleteRow.parentNode) {
-            pendingDeleteRow.parentNode.removeChild(pendingDeleteRow);
-          }
-          removeClassFromLocalStorage(pendingDeleteClassId, pendingDeleteClassName);
-
-          const deletedName = pendingDeleteClassName || pendingDeleteClassId || 'selecionada';
-          closeDeleteClassBox();
-          showNoticeMessage(`Turma ${deletedName} excluída com sucesso.`);
-        }
-      }, true);
-    })();
-  </script>
   <script type="module" src="assets/app.js"></script>
 </body>
 </html>
