@@ -340,7 +340,7 @@
             <label>E-mail do Administrador *<input type="email" name="admin_email" required placeholder="educacao@municipio.gov.br"></label>
             <label>Senha inicial *<input type="password" name="admin_password" required minlength="6" placeholder="Mínimo 6 caracteres"></label>
             <label>Responsável / Secretário(a)<input type="text" name="contact_name" placeholder="Nome completo"></label>
-            <label>Telefone<input type="text" name="contact_phone" placeholder="(00) 00000-0000"></label>
+            <label>Telefone<input type="text" name="contact_phone" placeholder="(00) 90000-0000"></label>
             <label>Limite de escolas<input type="number" name="max_schools" value="50" min="1"></label>
             <label>Validade da licença *<input type="date" name="expires_at" min="2020-01-01" max="2100-12-31" required></label>
             <label>Status
@@ -1317,7 +1317,7 @@
           </div>
         </div>
 
-        <div class="panel">
+        <div class="panel" data-roles="secretaria,proprietario">
           <div class="panel-head">
             <div>
               <h3>Fechamento e validação do Censo</h3>
@@ -1335,7 +1335,7 @@
             </label>
             <label>Etapas ofertadas<input type="text" name="offered_stages" id="census-offered-stages"></label>
             <label>Infraestrutura / Conectividade<input type="text" name="infrastructure_notes" id="census-infrastructure-notes"></label>
-            <label>Status de validação
+            <label data-roles="secretaria,proprietario">Status de validação
               <select name="validation_status" id="census-validation-status">
                 <option value="Pendente">Pendente</option>
                 <option value="Em conferência">Em conferência</option>
