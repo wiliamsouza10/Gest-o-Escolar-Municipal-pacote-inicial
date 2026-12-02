@@ -88,7 +88,27 @@ svg {
   color: rgba(255, 255, 255, 0.85);
 }
 
-/* --- TELA DE LOGIN (ESTILO AZUL COM ÍCONES ESCOLARES + CARD CENTRALIZADO) --- */
+/* --- ISOLAMENTO ESTRITO ENTRE LOGIN E APP --- */
+html.auth-logged-out,
+body.auth-logged-out {
+  overflow-x: hidden;
+  overflow-y: hidden;
+  height: 100%;
+}
+
+#login-view.hidden,
+#login-view[aria-hidden="true"],
+#app-view.hidden,
+#app-view[aria-hidden="true"] {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}
+
+/* --- TELA DE LOGIN --- */
 .login-wrap {
   min-height: 100vh;
   width: 100%;
@@ -196,7 +216,6 @@ svg {
   width: 100%;
 }
 
-/* LOGOTIPO SUPERIOR ACIMA DO CARD */
 .login-top-brand {
   display: flex;
   align-items: center;
@@ -273,12 +292,7 @@ svg {
   color: #ffffff;
 }
 
-.bubble-title strong {
-  font-size: 1.55rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
+.bubble-title strong,
 .bubble-title span {
   font-size: 1.55rem;
   font-weight: 800;
@@ -603,7 +617,7 @@ svg {
   font-weight: 600;
 }
 
-/* --- MENU SUSPENSO LATERAL (OPÇÃO ALUNO) --- */
+/* --- MENU SUSPENSO LATERAL --- */
 .sidebar-dropdown {
   display: flex;
   flex-direction: column;
@@ -1121,133 +1135,6 @@ footer {
   background: var(--surface);
 }
 
-/* --- RESPONSIVIDADE --- */
-@media (max-width: 900px) {
-  .login-container {
-    grid-template-columns: 1fr;
-    min-height: auto;
-  }
-
-  .login-left-panel {
-    display: none;
-  }
-
-  .login-card {
-    padding: 24px 20px;
-  }
-}
-
-@media (max-width: 860px) {
-  .app {
-    flex-direction: column;
-  }
-
-  .sidebar {
-    width: 100%;
-    padding: 12px;
-  }
-
-  #main-nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .nav-item {
-    width: auto;
-    padding: 8px 10px;
-    font-size: 0.82rem;
-  }
-
-  .sidebar-dropdown {
-    position: relative;
-  }
-
-  .sidebar-submenu {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    min-width: 220px;
-    margin-left: 0;
-    background: var(--sidebar-bg);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: var(--shadow-md);
-    z-index: 900;
-  }
-
-  .inline-controls label,
-  .attendance-row select {
-    max-width: 100%;
-    flex: 1 1 180px;
-  }
-
-  .page,
-  .topbar,
-  footer {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-
-  .notice {
-    margin-left: 16px;
-    margin-right: 16px;
-  }
-}
-
-@media print {
-  body {
-    background: #ffffff;
-    overflow: visible;
-  }
-
-  .sidebar,
-  .topbar .inline-controls,
-  .secure,
-  #logout,
-  button,
-  .notice,
-  footer {
-    display: none !important;
-  }
-
-  .page {
-    padding: 0;
-  }
-
-  .panel,
-  .stat,
-  .report,
-  .table-wrap {
-    box-shadow: none;
-    break-inside: avoid;
-  }
-
-  tr {
-    break-inside: avoid;
-  }
-}
-
-
-/* --- ISOLAMENTO ESTRITO ENTRE LOGIN E APP (EVITA VAZAMENTO NA ROLAGEM) --- */
-html.auth-logged-out,
-body.auth-logged-out {
-  overflow-x: hidden;
-  overflow-y: hidden;
-  height: 100%;
-}
-
-#login-view.hidden,
-#login-view[aria-hidden="true"],
-#app-view.hidden,
-#app-view[aria-hidden="true"] {
-  display: none !important;
-  visibility: hidden !important;
-  height: 0 !important;
-  min-height: 0 !important;
-  overflow: hidden !important;
-  pointer-events: none !important;
-}
-
-
 /* --- CONFIGURAÇÕES DA TURMA --- */
 .turma-settings-layout {
   display: grid;
@@ -1259,7 +1146,7 @@ body.auth-logged-out {
 .turma-settings-sidebar {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -1333,12 +1220,6 @@ body.auth-logged-out {
   gap: 14px;
 }
 
-@media (max-width: 860px) {
-  .turma-settings-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* --- AÇÕES INDIVIDUAIS E EDIÇÃO DE TURMAS --- */
 .turma-actions-cell {
   display: flex;
@@ -1382,6 +1263,23 @@ body.auth-logged-out {
   background: #235631;
 }
 
+.turma-delete-btn {
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #fca5a5;
+  background: #ffffff;
+  color: var(--danger);
+  transition: background 0.15s ease;
+}
+
+.turma-delete-btn:hover {
+  background: var(--danger-bg);
+}
+
 .turma-selected-banner {
   display: flex;
   align-items: center;
@@ -1392,4 +1290,113 @@ body.auth-logged-out {
   border-radius: var(--radius-md);
   background: #f0fdf4;
   border: 1px solid #bbf7d0;
+}
+
+/* --- RESPONSIVIDADE --- */
+@media (max-width: 900px) {
+  .login-container {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+
+  .login-left-panel {
+    display: none;
+  }
+
+  .login-card {
+    padding: 24px 20px;
+  }
+}
+
+@media (max-width: 860px) {
+  .app {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    padding: 12px;
+  }
+
+  #main-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .nav-item {
+    width: auto;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+
+  .sidebar-dropdown {
+    position: relative;
+  }
+
+  .sidebar-submenu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 220px;
+    margin-left: 0;
+    background: var(--sidebar-bg);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: var(--shadow-md);
+    z-index: 900;
+  }
+
+  .inline-controls label,
+  .attendance-row select {
+    max-width: 100%;
+    flex: 1 1 180px;
+  }
+
+  .page,
+  .topbar,
+  footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .notice {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+
+  .turma-settings-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff;
+    overflow: visible;
+  }
+
+  .sidebar,
+  .topbar .inline-controls,
+  .secure,
+  #logout,
+  button,
+  .notice,
+  footer {
+    display: none !important;
+  }
+
+  .page {
+    padding: 0;
+  }
+
+  .panel,
+  .stat,
+  .report,
+  .table-wrap {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
 }
