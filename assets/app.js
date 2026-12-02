@@ -72,8 +72,16 @@ const PAGE_TITLES = {
   usuarios: "Usuários",
 };
 
+const BLOCK_1_FIELDS = [
+  { key: "institution_name", label: "NOME DA INSTITUIÇÃO *", required: true },
+  { key: "situation", label: "SITUAÇÃO *", required: true },
+  { key: "abbreviation", label: "ABREVIAÇÃO *", required: true },
+  { key: "email", label: "E-MAIL *", required: true },
+  { key: "curriculum", label: "CURRÍCULO *", required: true },
+];
+
 const CENSUS_BLOCKS = [
-  { id: 1, title: "01. Identificação e Localização", fields: ["zone", "district", "cep", "latitude_longitude"] },
+  { id: 1, title: "IDENTIFICAÇÃO", fields: BLOCK_1_FIELDS.map((f) => f.key) },
   { id: 2, title: "02. Caracterização e Órgão", fields: ["dependency", "linked_organ", "regulation_status"] },
   { id: 3, title: "03. Mantenedora e CNPJ", fields: ["mantenedora_cnpj", "private_category"] },
   { id: 4, title: "04. Local de Funcionamento", fields: ["building_type", "occupation_form", "shared_building"] },
@@ -1034,32 +1042,94 @@ function openCensusBlockEditor(blockId, context) {
   title.textContent = block.title;
 
   const existing = state.censusDraft[blockId] || {};
-  const extraSchoolFields =
-    blockId === 1
-      ? [
-          { key: "school_name", label: "Nome oficial da escola *" },
-          { key: "inep_code", label: "Código INEP (8 dígitos)" },
-          { key: "address", label: "Endereço completo" },
-          { key: "phone", label: "Telefone institucional" },
-        ]
-      : blockId === 21
-      ? [{ key: "manager_name", label: "Nome do(a) Gestor(a) Escolar" }]
-      : [];
+  const scopedSchool = state.schools.find((s) => s.id === getScopedSchoolId());
 
-  const allFields = [
-    ...extraSchoolFields,
-    ...block.fields.map((f) => ({ key: f, label: f.replace(/_/g, " ").toUpperCase() })),
-  ];
+  const allFields =
+    blockId === 1
+      ? BLOCK_1_FIELDS.map((f) => {
+          let fallbackValue = existing[f.key] || "";
+          if (!fallbackValue && scopedSchool) {
+            if (f.key === "institution_name") fallbackValue = scopedSchool.name || "";
+            if (f.key === "curriculum") fallbackValue = scopedSchool.curriculum_offer || "";
+          }
+          return {
+            key: f.key,
+            label: f.label,
+            required: Boolean(f.required),
+            value: fallbackValue,
+          };
+        })
+      : [
+          ...(blockId === 21
+            ? [{ key: "manager_name", label: "Nome do(a) Gestor(a) Escolar", required: false, value: existing.manager_name || "" }]
+            : []),
+          ...block.fields.map((f) => ({
+            key: f,
+            label: f.replace(/_/g, " ").toUpperCase(),
+            required: false,
+            value: existing[f] || "",
+          })),
+        ];
 
   fieldsBox.innerHTML = allFields
     .map(
       (f) => `
       <label>${escapeHtml(f.label)}
-        <input type="text" data-census-field="${escapeHtml(f.key)}" value="${escapeHtml(existing[f.key] || "")}">
+        <input
+          type="text"
+          data-census-field="${escapeHtml(f.key)}"
+          ${f.required ? 'data-required="true" required' : ""}
+          value="${escapeHtml(f.value)}"
+        >
       </label>
     `
     )
     .join("");
+}
+
+function validateAndApplyCensusBlock(fieldsSelector, onApplied) {
+  if (!state.currentCensusModule) return false;
+  const { blockId } = state.currentCensusModule;
+  const inputs = Array.from(document.querySelectorAll(`${fieldsSelector} [data-census-field]`));
+  const data = {};
+
+  for (const inp of inputs) {
+    const key = inp.getAttribute("data-census-field");
+    const val = inp.value.trim();
+    const isRequired = inp.getAttribute("data-required") === "true" || (blockId === 1 && BLOCK_1_FIELDS.some((f) => f.key === key && f.required));
+
+    if (isRequired && !val) {
+      const labelText = inp.closest("label")?.firstChild?.textContent?.trim() || key;
+      showNotice(`Campo obrigatório no bloco ${blockId}: ${labelText}.`, true);
+      inp.focus();
+      return false;
+    }
+
+    if (key === "email" && val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+      showNotice("Informe um endereço de E-MAIL válido na Identificação.", true);
+      inp.focus();
+      return false;
+    }
+
+    data[key] = val;
+  }
+
+  state.censusDraft[blockId] = data;
+  if (typeof onApplied === "function") onApplied(blockId, data);
+  return true;
+}
+
+function validateBlock1Draft(b1) {
+  const missing = BLOCK_1_FIELDS.filter((f) => f.required && !String(b1?.[f.key] || "").trim()).map(
+    (f) => f.label.replace(/\s*\*$/, "")
+  );
+  if (missing.length) {
+    return `Preencha no bloco IDENTIFICAÇÃO: ${missing.join(", ")}.`;
+  }
+  if (b1.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b1.email).trim())) {
+    return "Informe um E-MAIL válido no bloco IDENTIFICAÇÃO.";
+  }
+  return "";
 }
 
 function renderReports() {
@@ -1781,19 +1851,14 @@ function bindEvents() {
   });
 
   $("school-census-apply-module")?.addEventListener("click", () => {
-    if (!state.currentCensusModule) return;
-    const { blockId } = state.currentCensusModule;
-    const data = {};
-    document.querySelectorAll("#school-census-module-fields [data-census-field]").forEach((inp) => {
-      data[inp.getAttribute("data-census-field")] = inp.value.trim();
+    validateAndApplyCensusBlock("#school-census-module-fields", () => {
+      $("school-census-module-editor")?.classList.add("hidden");
+      const count = Object.keys(state.censusDraft).length;
+      if ($("school-census-draft-status")) {
+        $("school-census-draft-status").textContent = `${count} de 21 blocos salvos no rascunho.`;
+      }
+      renderCensus();
     });
-    state.censusDraft[blockId] = data;
-    $("school-census-module-editor")?.classList.add("hidden");
-    const count = Object.keys(state.censusDraft).length;
-    if ($("school-census-draft-status")) {
-      $("school-census-draft-status").textContent = `${count} de 21 blocos salvos no rascunho.`;
-    }
-    renderCensus();
   });
 
   $("school-census-cancel-module")?.addEventListener("click", () => {
@@ -1801,16 +1866,11 @@ function bindEvents() {
   });
 
   $("census-save-module")?.addEventListener("click", () => {
-    if (!state.currentCensusModule) return;
-    const { blockId } = state.currentCensusModule;
-    const data = {};
-    document.querySelectorAll("#census-module-fields [data-census-field]").forEach((inp) => {
-      data[inp.getAttribute("data-census-field")] = inp.value.trim();
+    validateAndApplyCensusBlock("#census-module-fields", (blockId) => {
+      $("census-module-editor")?.classList.add("hidden");
+      renderCensus();
+      showNotice(`Bloco ${blockId} salvo no rascunho do Censo!`);
     });
-    state.censusDraft[blockId] = data;
-    $("census-module-editor")?.classList.add("hidden");
-    renderCensus();
-    showNotice(`Bloco ${blockId} salvo no rascunho do Censo!`);
   });
 
   $("census-close-editor")?.addEventListener("click", () => {
@@ -1821,17 +1881,22 @@ function bindEvents() {
     e.preventDefault();
     const b1 = state.censusDraft[1] || {};
     const b21 = state.censusDraft[21] || {};
-    const name = b1.school_name || prompt("Informe o nome oficial da unidade escolar:");
-    if (!name || !name.trim()) {
-      showNotice("O nome da escola é obrigatório.", true);
+
+    const block1Error = validateBlock1Draft(b1);
+    if (block1Error) {
+      showNotice(block1Error, true);
+      openCensusBlockEditor(1, "school");
       return;
     }
 
+    const name = String(b1.institution_name || "").trim();
+
     const { error } = await supabase.from("schools").insert({
-      name: name.trim(),
+      name,
       inep_code: b1.inep_code || null,
       address: b1.address || null,
       phone: b1.phone || null,
+      curriculum_offer: b1.curriculum || null,
       manager_name: b21.manager_name || null,
       municipality_id: state.profile?.municipality_id || null,
     });
