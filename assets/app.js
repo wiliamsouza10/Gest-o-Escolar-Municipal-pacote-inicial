@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const SUPABASE_URL = "https://xkuypxublyyrevrmaale.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_AK9mLZ12c6fUaltPDtTD2Q_oNfG6sXD";
+const SUPABASE_URL = "https://wrrqfqevlkhvqqyewrka.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_q5p7pL1e71hN7p-rL2g3rA_W2u-Q3_J";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
@@ -39,6 +39,8 @@ const state = {
   censusDraft: {},
   currentCensusModule: null,
   parsedCurriculumRows: [],
+  isLoadingData: false,
+  isSigningIn: false,
 };
 
 const ROLE_LABELS = {
@@ -218,7 +220,14 @@ async function safeSelect(table, orderBy = "created_at", ascending = false) {
     if (orderBy) {
       query = query.order(orderBy, { ascending });
     }
-    const { data, error } = await query;
+    let { data, error } = await query;
+
+    if (error && /column .* does not exist/i.test(error.message || "")) {
+      const fallback = await supabase.from(table).select("*");
+      data = fallback.data;
+      error = fallback.error;
+    }
+
     if (error) {
       console.warn(`Aviso ao consultar ${table}:`, error.message);
       return [];
@@ -253,54 +262,62 @@ async function validateMunicipalityReleaseForProfile(profile) {
 }
 
 async function loadAllData() {
-  const [
-    schools,
-    students,
-    classes,
-    enrollments,
-    lessons,
-    attendance,
-    assessments,
-    profiles,
-    municipalities,
-    cityLicenses,
-    censusMappings,
-    curriculumItems,
-    curriculumMigrations,
-    monitors,
-  ] = await Promise.all([
-    safeSelect("schools", "name", true),
-    safeSelect("students", "full_name", true),
-    safeSelect("classes", "name", true),
-    safeSelect("enrollments", "created_at", false),
-    safeSelect("lessons", "lesson_date", false),
-    safeSelect("attendance", "attendance_date", false),
-    safeSelect("assessments", "assessment_date", false),
-    safeSelect("profiles", "full_name", true),
-    safeSelect("municipalities", "name", true),
-    safeSelect("city_licenses", "created_at", false),
-    safeSelect("school_census_mappings", "created_at", false),
-    safeSelect("curriculum_items", "subject", true),
-    safeSelect("curriculum_migrations", "created_at", false),
-    safeSelect("complementary_monitors", "monitor_name", true),
-  ]);
+  if (!state.user) return;
+  if (state.isLoadingData) return;
+  state.isLoadingData = true;
 
-  state.schools = schools;
-  state.students = students;
-  state.classes = classes;
-  state.enrollments = enrollments;
-  state.lessons = lessons;
-  state.attendance = attendance;
-  state.assessments = assessments;
-  state.profiles = profiles;
-  state.municipalities = municipalities;
-  state.cityLicenses = cityLicenses;
-  state.censusMappings = censusMappings;
-  state.curriculumItems = curriculumItems;
-  state.curriculumMigrations = curriculumMigrations;
-  state.monitors = monitors;
+  try {
+    const [
+      schools,
+      students,
+      classes,
+      enrollments,
+      lessons,
+      attendance,
+      assessments,
+      profiles,
+      municipalities,
+      cityLicenses,
+      censusMappings,
+      curriculumItems,
+      curriculumMigrations,
+      monitors,
+    ] = await Promise.all([
+      safeSelect("schools", "name", true),
+      safeSelect("students", "full_name", true),
+      safeSelect("classes", "name", true),
+      safeSelect("enrollments", "created_at", false),
+      safeSelect("lessons", "lesson_date", false),
+      safeSelect("attendance", "attendance_date", false),
+      safeSelect("assessments", "assessment_date", false),
+      safeSelect("profiles", "full_name", true),
+      safeSelect("municipalities", "name", true),
+      safeSelect("city_licenses", "created_at", false),
+      safeSelect("school_census_mappings", "created_at", false),
+      safeSelect("curriculum_items", "subject", true),
+      safeSelect("curriculum_migrations", "created_at", false),
+      safeSelect("complementary_monitors", "monitor_name", true),
+    ]);
 
-  renderAll();
+    state.schools = schools;
+    state.students = students;
+    state.classes = classes;
+    state.enrollments = enrollments;
+    state.lessons = lessons;
+    state.attendance = attendance;
+    state.assessments = assessments;
+    state.profiles = profiles;
+    state.municipalities = municipalities;
+    state.cityLicenses = cityLicenses;
+    state.censusMappings = censusMappings;
+    state.curriculumItems = curriculumItems;
+    state.curriculumMigrations = curriculumMigrations;
+    state.monitors = monitors;
+
+    renderAll();
+  } finally {
+    state.isLoadingData = false;
+  }
 }
 
 function getFilteredSchools() {
@@ -520,7 +537,6 @@ function renderStudents() {
     state.enrollments.filter((e) => e.status === "ativa").map((e) => e.student_id)
   );
 
-  // Tabela da Secretaria
   const secBody = $("students-body");
   if (secBody) {
     if (!students.length) {
@@ -544,7 +560,6 @@ function renderStudents() {
     }
   }
 
-  // Tabela Gerenciar Aluno
   const manageBody = $("manage-students-body");
   const searchTerm = String($("manage-student-search")?.value || "").trim().toLowerCase();
   if (manageBody) {
@@ -581,7 +596,6 @@ function renderStudents() {
     }
   }
 
-  // Selects de matrícula e transferência
   const studentOptions =
     `<option value="">Selecione o estudante</option>` +
     students.map((st) => `<option value="${st.id}">${escapeHtml(st.full_name)}</option>`).join("");
@@ -642,7 +656,6 @@ function renderClasses() {
     }
   }
 
-  // Atualiza selects de turma (Matrículas e Diário)
   const classOptions =
     `<option value="">Selecione a turma</option>` +
     classes
@@ -1119,12 +1132,16 @@ async function resolveLoginEmail(identifier) {
   }
   const cpfDigits = normalizeCpf(clean);
   if (cpfDigits.length === 11) {
-    const { data } = await supabase
-      .from("profiles")
-      .select("email")
-      .eq("cpf", cpfDigits)
-      .maybeSingle();
-    if (data?.email) return data.email;
+    try {
+      const { data } = await supabase
+        .from("profiles")
+        .select("email")
+        .eq("cpf", cpfDigits)
+        .maybeSingle();
+      if (data?.email) return String(data.email).trim().toLowerCase();
+    } catch {
+      // ignora erro de consulta pré-login e usa fallback convencional
+    }
     return `cpf.${cpfDigits}@gestaoescolar.local`;
   }
   return clean.toLowerCase();
@@ -1145,7 +1162,7 @@ async function handleSessionUser(user) {
     .eq("id", user.id)
     .maybeSingle();
 
-  const isOwner = OWNER_EMAILS.has(String(user.email || "").toLowerCase());
+  const isOwner = OWNER_EMAILS.has(String(user.email || "").trim().toLowerCase());
   state.profile =
     profile ||
     (isOwner
@@ -1191,13 +1208,24 @@ function bindEvents() {
   // Login
   $("login-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (state.isSigningIn) return;
+    state.isSigningIn = true;
+
     const errEl = $("login-error");
     if (errEl) errEl.textContent = "";
+
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
 
     const rawUser = $("email")?.value || "";
     const password = $("password")?.value || "";
 
     try {
+      if (!rawUser.trim() || !password) {
+        if (errEl) errEl.textContent = "Preencha usuário (e-mail ou CPF) e senha.";
+        return;
+      }
+
       const loginEmail = await resolveLoginEmail(rawUser);
       const { data, error } = await supabase.auth.signInWithPassword({
         email: loginEmail,
@@ -1205,12 +1233,15 @@ function bindEvents() {
       });
 
       if (error) {
-        if (errEl) errEl.textContent = "Usuário ou senha inválidos.";
+        if (errEl) errEl.textContent = error.message || "Usuário ou senha inválidos.";
         return;
       }
       await handleSessionUser(data.user);
     } catch (err) {
       if (errEl) errEl.textContent = err.message || "Falha ao autenticar.";
+    } finally {
+      state.isSigningIn = false;
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
