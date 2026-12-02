@@ -14,6 +14,8 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 
 const OWNER_EMAILS = new Set(["ws048400@gmail.com"]);
 
+const CENSUS_LOCKED_ROLES = new Set(["gestor", "secretario_escolar"]);
+
 const state = {
   user: null,
   profile: null,
@@ -178,6 +180,10 @@ function getEffectiveRole() {
   return state.profile?.role || "professor";
 }
 
+function isCensusValidationRestrictedRole() {
+  return CENSUS_LOCKED_ROLES.has(getEffectiveRole());
+}
+
 function getScopedSchoolId() {
   const role = getEffectiveRole();
   if (role === "secretaria") {
@@ -187,6 +193,30 @@ function getScopedSchoolId() {
     return "";
   }
   return state.profile?.school_id || "";
+}
+
+function applyCensusValidationPermissions() {
+  const restricted = isCensusValidationRestrictedRole();
+
+  const statusSelect = document.querySelector('#census-form [name="validation_status"]');
+  if (statusSelect) {
+    if (restricted) {
+      statusSelect.value = "Pendente";
+      statusSelect.disabled = true;
+      statusSelect.closest("label")?.classList.add("hidden");
+    } else {
+      statusSelect.disabled = false;
+      statusSelect.closest("label")?.classList.remove("hidden");
+    }
+  }
+
+  document
+    .querySelectorAll(
+      '[data-census-validation], [data-census-close], #census-validation-panel, #close-census-btn, #validate-census-btn'
+    )
+    .forEach((el) => {
+      el.classList.toggle("hidden", restricted);
+    });
 }
 
 function applyRoleVisibility() {
@@ -202,6 +232,7 @@ function applyRoleVisibility() {
       el.classList.add("hidden");
     }
   });
+  applyCensusValidationPermissions();
 }
 
 function navigateTo(page) {
@@ -220,6 +251,8 @@ function navigateTo(page) {
   if (titleEl) {
     titleEl.textContent = PAGE_TITLES[page] || "Gestão Escolar";
   }
+
+  applyCensusValidationPermissions();
 }
 
 async function safeSelect(table, orderBy = "created_at", ascending = false) {
@@ -364,6 +397,7 @@ function renderAll() {
   renderCensus();
   renderReports();
   renderUsers();
+  applyCensusValidationPermissions();
 }
 
 function renderHeaderAndDashboard() {
@@ -1848,6 +1882,7 @@ function bindEvents() {
   // Censo Escolar (blocos e cadastro de escola)
   $("toggle-school-census-panel")?.addEventListener("click", () => {
     $("school-census-panel")?.classList.toggle("hidden");
+    applyCensusValidationPermissions();
   });
 
   $("school-census-apply-module")?.addEventListener("click", () => {
@@ -1916,6 +1951,9 @@ function bindEvents() {
     const fd = new FormData(e.target);
     const schoolId = String(fd.get("school_id") || getScopedSchoolId());
     const censusYear = Number(fd.get("census_year") || currentYear);
+    const restricted = isCensusValidationRestrictedRole();
+    const requestedStatus = String(fd.get("validation_status") || "Pendente");
+    const validationStatus = restricted ? "Pendente" : requestedStatus;
 
     const { error } = await supabase.from("school_census_mappings").upsert(
       {
@@ -1924,7 +1962,7 @@ function bindEvents() {
         operating_status: String(fd.get("operating_status") || "Em atividade"),
         offered_stages: String(fd.get("offered_stages") || "").trim() || null,
         infrastructure_notes: String(fd.get("infrastructure_notes") || "").trim() || null,
-        validation_status: String(fd.get("validation_status") || "Pendente"),
+        validation_status: validationStatus,
         blocks_data: state.censusDraft,
       },
       { onConflict: "school_id,census_year" }
