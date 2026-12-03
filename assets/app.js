@@ -400,6 +400,152 @@ function renderAll() {
   applyCensusValidationPermissions();
 }
 
+function formatNumberPtBR(value) {
+  return Number(value || 0).toLocaleString("pt-BR");
+}
+
+function renderSecretariaHomeDashboard() {
+  const container = $("secretaria-home-dashboard");
+  if (!container) return;
+
+  const isSecretaria = getEffectiveRole() === "secretaria";
+  container.classList.toggle("hidden", !isSecretaria);
+  if (!isSecretaria) return;
+
+  const currentYear = new Date().getFullYear();
+  if ($("sec-home-year")) $("sec-home-year").textContent = String(currentYear);
+
+  const schools = getFilteredSchools();
+  const students = getFilteredStudents();
+  const classes = getFilteredClasses();
+  const allScopedEnrollments = getFilteredEnrollments();
+  const activeEnrollments = allScopedEnrollments.filter((e) => e.status === "ativa");
+
+  const aeeClassIds = new Set(
+    classes.filter((c) => c.aee_service === "Sim" || c.modality === "Educação Especial").map((c) => c.id)
+  );
+  const specialEnrollments = activeEnrollments.filter((e) => aeeClassIds.has(e.class_id));
+  const enrollmentChanges = allScopedEnrollments.filter((e) => e.status !== "ativa");
+
+  // Alunos únicos: prioriza estudantes cadastrados no escopo (deduplicados por CPF quando informado ou por ID)
+  const uniqueStudentKeys = new Set();
+  students.forEach((st) => {
+    const cpf = normalizeCpf(st.cpf);
+    uniqueStudentKeys.add(cpf.length === 11 ? `cpf:${cpf}` : `id:${st.id}`);
+  });
+  activeEnrollments.forEach((en) => {
+    if (!students.some((s) => s.id === en.student_id)) {
+      uniqueStudentKeys.add(`id:${en.student_id}`);
+    }
+  });
+
+  // Profissionais da educação (gestores, secretários escolares, professores) e colaboradores (monitores)
+  const scopedSchoolIds = new Set(schools.map((s) => s.id));
+  const educationRoles = new Set(["gestor", "secretario_escolar", "professor"]);
+  const educationProfessionals = state.profiles.filter(
+    (p) =>
+      p.active !== false &&
+      educationRoles.has(p.role) &&
+      (!state.selectedSchoolId || scopedSchoolIds.has(p.school_id))
+  );
+  const collaborators = state.monitors.filter(
+    (m) => !state.selectedSchoolId || scopedSchoolIds.has(m.school_id)
+  );
+
+  if ($("sec-home-matriculados")) {
+    $("sec-home-matriculados").textContent = formatNumberPtBR(activeEnrollments.length);
+  }
+  if ($("sec-home-escolas")) {
+    $("sec-home-escolas").textContent = formatNumberPtBR(schools.length);
+  }
+  if ($("sec-home-profissionais")) {
+    $("sec-home-profissionais").textContent = formatNumberPtBR(educationProfessionals.length);
+  }
+  if ($("sec-home-colaboradores")) {
+    $("sec-home-colaboradores").textContent = formatNumberPtBR(collaborators.length);
+  }
+  if ($("sec-home-alunos-unicos")) {
+    $("sec-home-alunos-unicos").textContent = formatNumberPtBR(uniqueStudentKeys.size);
+  }
+  if ($("sec-home-matriculas-especiais")) {
+    $("sec-home-matriculas-especiais").textContent = formatNumberPtBR(specialEnrollments.length);
+  }
+  if ($("sec-home-mudancas-matricula")) {
+    $("sec-home-mudancas-matricula").textContent = formatNumberPtBR(enrollmentChanges.length);
+  }
+
+  // Lista de Escolas (com filtro por nome ou INEP)
+  const filterQuery = String($("sec-home-school-filter")?.value || "").trim().toLowerCase();
+  const visibleSchools = schools
+    .filter((s) => {
+      if (!filterQuery) return true;
+      return (
+        String(s.name || "").toLowerCase().includes(filterQuery) ||
+        String(s.inep_code || "").toLowerCase().includes(filterQuery)
+      );
+    })
+    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"));
+
+  if ($("sec-home-schools-count-label")) {
+    $("sec-home-schools-count-label").textContent = `Exibindo ${visibleSchools.length} escola(s).`;
+  }
+
+  const tbody = $("sec-home-schools-body");
+  if (!tbody) return;
+
+  let sumUniqueStudents = 0;
+  let sumActiveEnrollments = 0;
+
+  if (!visibleSchools.length) {
+    tbody.innerHTML = `<tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">Nenhuma escola encontrada para o filtro informado.</td></tr>`;
+  } else {
+    tbody.innerHTML = visibleSchools
+      .map((school) => {
+        const schoolClassIds = new Set(
+          state.classes.filter((c) => c.school_id === school.id).map((c) => c.id)
+        );
+        const schoolActiveEnrollments = state.enrollments.filter(
+          (e) => schoolClassIds.has(e.class_id) && e.status === "ativa"
+        );
+        const schoolStudents = state.students.filter((st) => st.school_id === school.id);
+
+        const schoolUniqueSet = new Set();
+        schoolStudents.forEach((st) => {
+          const cpf = normalizeCpf(st.cpf);
+          schoolUniqueSet.add(cpf.length === 11 ? `cpf:${cpf}` : `id:${st.id}`);
+        });
+        schoolActiveEnrollments.forEach((en) => {
+          if (!schoolStudents.some((s) => s.id === en.student_id)) {
+            schoolUniqueSet.add(`id:${en.student_id}`);
+          }
+        });
+
+        const uniqueCount = schoolUniqueSet.size;
+        const activeCount = schoolActiveEnrollments.length;
+
+        sumUniqueStudents += uniqueCount;
+        sumActiveEnrollments += activeCount;
+
+        return `
+          <tr data-sec-home-school="${school.id}" style="cursor:pointer;" title="Clique para filtrar esta unidade escolar">
+            <td><span class="sec-inep-badge">${escapeHtml(school.inep_code || "—")}</span></td>
+            <td><strong>${escapeHtml(String(school.name || "").toUpperCase())}</strong></td>
+            <td style="text-align:center;"><span class="sec-badge-pill sec-badge-blue">${formatNumberPtBR(uniqueCount)}</span></td>
+            <td style="text-align:center;"><span class="sec-badge-pill sec-badge-green">${formatNumberPtBR(activeCount)}</span></td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  if ($("sec-home-total-unicos")) {
+    $("sec-home-total-unicos").textContent = formatNumberPtBR(sumUniqueStudents);
+  }
+  if ($("sec-home-total-ativos")) {
+    $("sec-home-total-ativos").textContent = formatNumberPtBR(sumActiveEnrollments);
+  }
+}
+
 function renderHeaderAndDashboard() {
   const role = getEffectiveRole();
   const fullName = state.profile?.full_name || state.user?.email || "Usuário";
@@ -424,6 +570,8 @@ function renderHeaderAndDashboard() {
   if ($("stat-matriculas")) $("stat-matriculas").textContent = String(enrollments.length);
   if ($("stat-aee")) $("stat-aee").textContent = String(aeeEnrollments.length);
   if ($("stat-pcd")) $("stat-pcd").textContent = String(pcdStudents.length);
+
+  renderSecretariaHomeDashboard();
 
   const identityCard = $("school-identity-card");
   if (identityCard) {
@@ -1428,6 +1576,29 @@ function bindEvents() {
   $("secretaria-clear-school")?.addEventListener("click", () => {
     state.selectedSchoolId = "";
     if ($("secretaria-school-search")) $("secretaria-school-search").value = "";
+    if ($("sec-home-school-filter")) $("sec-home-school-filter").value = "";
+    renderAll();
+  });
+
+  $("sec-more-numbers-btn")?.addEventListener("click", () => {
+    $("sec-numbers-details-box")?.classList.toggle("hidden");
+  });
+
+  $("sec-home-school-filter")?.addEventListener("input", () => {
+    renderSecretariaHomeDashboard();
+  });
+
+  $("sec-home-schools-body")?.addEventListener("click", (e) => {
+    const row = e.target.closest("[data-sec-home-school]");
+    if (!row) return;
+    const schoolId = row.getAttribute("data-sec-home-school");
+    const sc = state.schools.find((s) => s.id === schoolId);
+    if (!sc) return;
+    state.selectedSchoolId = sc.id;
+    if ($("secretaria-school-search")) {
+      $("secretaria-school-search").value = `${sc.name} (${sc.inep_code || sc.id.slice(0, 6)})`;
+    }
+    showNotice(`Filtro aplicado: ${sc.name}. Clique em "Toda a rede" no topo para voltar.`);
     renderAll();
   });
 
