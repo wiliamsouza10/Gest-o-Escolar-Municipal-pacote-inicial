@@ -249,7 +249,135 @@
           </div>
         </div>
 
-        <div class="stats" data-roles="secretaria,gestor,secretario_escolar,professor,monitor_complementar">
+        <!-- PAINEL EXCLUSIVO SECRETARIA DE EDUCAÇÃO: NÚMEROS GERAIS + LISTA DE ESCOLAS -->
+        <div id="secretaria-home-dashboard" class="sec-dashboard-wrap hidden" data-roles="secretaria">
+          <!-- BLOCO 1: NÚMEROS GERAIS -->
+          <div class="sec-overview-card">
+            <div class="sec-overview-header">
+              <div class="sec-overview-title">
+                <span class="sec-gauge-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8 0-1.85.63-3.55 1.69-4.9l1.43 1.43C6.42 9.5 6 10.7 6 12h2c0-.74.2-1.43.54-2.03l1.46 1.46c-.01.19 0 .38 0 .57 0 1.1.9 2 2 2s2-.9 2-2c0-.74-.4-1.38-1-1.72l2.12-3.68C16.86 7.82 18 9.77 18 12c0 4.41-3.59 8-8 8z"/>
+                  </svg>
+                </span>
+                <h3>NÚMEROS GERAIS – <span id="sec-home-year">2026</span></h3>
+              </div>
+              <button type="button" id="sec-more-numbers-btn" class="sec-info-btn">
+                <span class="sec-info-circle">i</span>
+                <span>Saiba mais sobre os números</span>
+              </button>
+            </div>
+
+            <div id="sec-numbers-details-box" class="sec-details-alert hidden">
+              <strong>Detalhamento dos indicadores:</strong> Os números abaixo são consolidados automaticamente em tempo real a partir dos cadastros ativos de unidades escolares, estudantes, enturmações regulares/AEE, movimentações de matrícula e profissionais vinculados à Secretaria de Educação.
+            </div>
+
+            <div class="sec-overview-body">
+              <!-- 4 CARDS SUPERIORES -->
+              <div class="sec-kpi-top-grid">
+                <div class="sec-kpi-box sec-kpi-blue">
+                  <div class="sec-kpi-label">
+                    <span class="sec-kpi-ico" aria-hidden="true">👥</span>
+                    <span>MATRICULADOS E C/ AV. DESCRITIVA</span>
+                  </div>
+                  <strong id="sec-home-matriculados" class="sec-kpi-value">0</strong>
+                </div>
+
+                <div class="sec-kpi-box sec-kpi-rose">
+                  <div class="sec-kpi-label">
+                    <span class="sec-kpi-ico" aria-hidden="true">🏛</span>
+                    <span>TOTAL DE ESCOLAS</span>
+                  </div>
+                  <strong id="sec-home-escolas" class="sec-kpi-value">0</strong>
+                </div>
+
+                <div class="sec-kpi-box sec-kpi-mint">
+                  <div class="sec-kpi-label">
+                    <span class="sec-kpi-ico" aria-hidden="true">🎓</span>
+                    <span>PROFISSIONAIS DA EDUCAÇÃO</span>
+                  </div>
+                  <strong id="sec-home-profissionais" class="sec-kpi-value">0</strong>
+                </div>
+
+                <div class="sec-kpi-box sec-kpi-sand">
+                  <div class="sec-kpi-label">
+                    <span class="sec-kpi-ico" aria-hidden="true">👥</span>
+                    <span>COLABORADORES</span>
+                  </div>
+                  <strong id="sec-home-colaboradores" class="sec-kpi-value">0</strong>
+                </div>
+              </div>
+
+              <!-- 3 BARRAS INFERIORES -->
+              <div class="sec-kpi-bottom-grid">
+                <div class="sec-pill-stat sec-pill-cyan">
+                  <span class="sec-pill-icon" aria-hidden="true">ⓘ</span>
+                  <span>Alunos únicos: <strong id="sec-home-alunos-unicos">0</strong></span>
+                </div>
+
+                <div class="sec-pill-stat sec-pill-cream">
+                  <span class="sec-pill-icon" aria-hidden="true">🧩</span>
+                  <span>Matrículas especiais: <strong id="sec-home-matriculas-especiais">0</strong></span>
+                </div>
+
+                <div class="sec-pill-stat sec-pill-green">
+                  <span class="sec-pill-icon" aria-hidden="true">⇄</span>
+                  <span>Mudanças na matrícula: <strong id="sec-home-mudancas-matricula">0</strong></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BLOCO 2: LISTA DE ESCOLAS -->
+          <div class="sec-schools-section">
+            <div class="sec-schools-header">
+              <div class="sec-schools-title-wrap">
+                <span class="sec-schools-icon" aria-hidden="true">🏛</span>
+                <h3>LISTA DE ESCOLAS</h3>
+              </div>
+
+              <div class="sec-schools-filter-box">
+                <span class="sec-search-btn" aria-hidden="true">🔍</span>
+                <input
+                  type="text"
+                  id="sec-home-school-filter"
+                  placeholder="Filtrar por nome ou INEP..."
+                  autocomplete="off"
+                >
+              </div>
+            </div>
+
+            <p id="sec-home-schools-count-label" class="sec-schools-subtitle">Exibindo 0 escola(s).</p>
+
+            <div class="sec-schools-table-wrap">
+              <table class="sec-schools-table">
+                <thead>
+                  <tr>
+                    <th style="width: 140px;">Cód. INEP</th>
+                    <th>Escola</th>
+                    <th style="width: 165px; text-align: center;">Alunos Único</th>
+                    <th style="width: 190px; text-align: center;">Matriculados/Ativos</th>
+                  </tr>
+                </thead>
+                <tbody id="sec-home-schools-body"></tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="2" class="sec-total-label">Total</td>
+                    <td style="text-align: center;">
+                      <span id="sec-home-total-unicos" class="sec-badge-pill sec-badge-blue">0</span>
+                    </td>
+                    <td style="text-align: center;">
+                      <span id="sec-home-total-ativos" class="sec-badge-pill sec-badge-green">0</span>
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARDS PADRÃO PARA DEMAIS PERFIS (GESTOR, SECRETÁRIO ESCOLAR, PROFESSOR, MONITOR) -->
+        <div class="stats" data-roles="gestor,secretario_escolar,professor,monitor_complementar">
           <div class="stat">
             <span>Escolas</span>
             <strong id="stat-escolas">0</strong>
@@ -290,6 +418,26 @@
             </div>
           </div>
           <div id="standard-quick-grid" class="quick-grid">
+            <button type="button" class="quick" data-goto="escolas" data-roles="secretaria">
+              <b>🏫</b>
+              <strong>Unidades escolares</strong>
+              <span>Gerenciar escolas e blocos do Censo</span>
+            </button>
+            <button type="button" class="quick" data-goto="alunos" data-roles="secretaria">
+              <b>🎓</b>
+              <strong>Alunos da rede</strong>
+              <span>Consultar estudantes matriculados</span>
+            </button>
+            <button type="button" class="quick" data-goto="relatorios" data-roles="secretaria">
+              <b>📈</b>
+              <strong>Relatórios e Diários</strong>
+              <span>Monitorar lançamentos das escolas</span>
+            </button>
+            <button type="button" class="quick" data-goto="usuarios" data-roles="secretaria">
+              <b>👥</b>
+              <strong>Usuários e Equipe</strong>
+              <span>Gerenciar gestores, professores e colaboradores</span>
+            </button>
             <button type="button" class="quick" data-goto="diario" data-roles="professor">
               <b>📘</b>
               <strong>Diário de classe</strong>
