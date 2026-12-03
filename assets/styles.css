@@ -1400,3 +1400,365 @@ footer {
     break-inside: avoid;
   }
 }
+
+
+/* =========================================================
+   PAINEL INICIAL SECRETARIA DE EDUCAÇÃO (NÚMEROS GERAIS & LISTA DE ESCOLAS)
+   ========================================================= */
+.sec-dashboard-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.sec-overview-card {
+  background: #ffffff;
+  border: 1px solid #d9dfe6;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.04);
+  overflow: hidden;
+}
+
+.sec-overview-header {
+  background: #f5f7f9;
+  border-bottom: 1px solid #dfe5ec;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sec-overview-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #1f2937;
+}
+
+.sec-gauge-icon {
+  color: #0e6b9c;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sec-overview-title h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #27303f;
+  font-family: "Segoe UI Condensed", "Arial Narrow", var(--font-sans);
+}
+
+.sec-info-btn {
+  background: #48b8d6;
+  color: #ffffff;
+  border: none;
+  border-radius: 5px;
+  padding: 8px 14px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.sec-info-btn:hover {
+  background: #37a5c3;
+}
+
+.sec-info-circle {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #37a5c3;
+  font-size: 0.74rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sec-details-alert {
+  margin: 14px 18px 0;
+  padding: 11px 14px;
+  border-radius: 6px;
+  background: #eff8ff;
+  border: 1px solid #bae6fd;
+  color: #0c4a6e;
+  font-size: 0.85rem;
+}
+
+.sec-overview-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sec-kpi-top-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(190px, 1fr));
+  gap: 18px;
+}
+
+.sec-kpi-box {
+  border-radius: 5px;
+  padding: 16px 18px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 3px 0 -1px #ffffff, 0 4px 0 -1px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sec-kpi-blue {
+  background: #eaeff9;
+  border-color: #d3dced;
+}
+
+.sec-kpi-rose {
+  background: #f5e6e6;
+  border-color: #e4cfcf;
+}
+
+.sec-kpi-mint {
+  background: #e8f5e9;
+  border-color: #cfe4d1;
+}
+
+.sec-kpi-sand {
+  background: #faf6e6;
+  border-color: #e8e1c8;
+}
+
+.sec-kpi-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #8b909a;
+}
+
+.sec-kpi-value {
+  font-size: 2.05rem;
+  font-weight: 500;
+  line-height: 1.1;
+  color: #2b303a;
+}
+
+.sec-kpi-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  gap: 18px;
+}
+
+.sec-pill-stat {
+  border-radius: 5px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.96rem;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.sec-pill-cyan {
+  background: #dff0f6;
+  border-color: #c5e1ec;
+  color: #1d658a;
+}
+
+.sec-pill-cream {
+  background: #faf3dc;
+  border-color: #ebe0be;
+  color: #876922;
+}
+
+.sec-pill-green {
+  background: #dff0dc;
+  border-color: #c6e2c1;
+  color: #2c6d2f;
+}
+
+.sec-pill-stat strong {
+  font-weight: 700;
+}
+
+/* LISTA DE ESCOLAS */
+.sec-schools-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sec-schools-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.sec-schools-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sec-schools-icon {
+  font-size: 1.15rem;
+  color: #0e4a7b;
+}
+
+.sec-schools-title-wrap h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 600;
+  color: #27303f;
+}
+
+.sec-schools-filter-box {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #d1d8e0;
+  border-radius: 5px;
+  overflow: hidden;
+  min-width: 280px;
+}
+
+.sec-search-btn {
+  background: #eef1f5;
+  padding: 8px 11px;
+  border-right: 1px solid #d1d8e0;
+  font-size: 0.85rem;
+  color: #4b5563;
+}
+
+.sec-schools-filter-box input {
+  border: none;
+  border-radius: 0;
+  padding: 8px 12px;
+  font-size: 0.88rem;
+  box-shadow: none;
+}
+
+.sec-schools-filter-box input:focus {
+  box-shadow: none;
+}
+
+.sec-schools-subtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #6b7280;
+}
+
+.sec-schools-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: #ffffff;
+  border-top: 1px solid #d9dfe6;
+  border-bottom: 1px solid #d9dfe6;
+}
+
+.sec-schools-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.sec-schools-table thead th {
+  background: #ffffff;
+  color: #2b303a;
+  font-weight: 700;
+  padding: 11px 14px;
+  border-bottom: 1px solid #d9dfe6;
+}
+
+.sec-schools-table tbody tr:nth-child(odd) {
+  background: #e9eff1;
+}
+
+.sec-schools-table tbody tr:nth-child(even) {
+  background: #ffffff;
+}
+
+.sec-schools-table tbody tr:hover {
+  background: #dfeaf0;
+}
+
+.sec-schools-table tbody td {
+  padding: 9px 14px;
+  border-bottom: 1px solid #e5eaef;
+  color: #262c36;
+}
+
+.sec-inep-badge {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.72);
+  color: #4b5563;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.sec-badge-pill {
+  display: inline-block;
+  min-width: 68px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.sec-badge-blue {
+  background: #e1ebfb;
+  border: 1px solid #c6d8f7;
+  color: #2457a6;
+}
+
+.sec-badge-green {
+  background: #def2e4;
+  border: 1px solid #bfe3ca;
+  color: #1f7a3f;
+}
+
+.sec-schools-table tfoot td {
+  background: #f5f7f9;
+  padding: 10px 14px;
+  border-top: 1px solid #d9dfe6;
+  font-weight: 700;
+}
+
+.sec-total-label {
+  text-align: right;
+  padding-right: 36px !important;
+  color: #27303f;
+}
+
+@media (max-width: 1050px) {
+  .sec-kpi-top-grid {
+    grid-template-columns: repeat(2, minmax(180px, 1fr));
+  }
+
+  .sec-kpi-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .sec-kpi-top-grid {
+    grid-template-columns: 1fr;
+  }
+}
