@@ -136,12 +136,10 @@
           <span>🏫</span><span>Unidades escolares</span>
         </button>
 
-        <!-- BOTÃO PADRÃO DE ALUNOS PARA SECRETARIA -->
         <button type="button" class="nav-item" data-page="alunos" data-roles="secretaria">
           <span>🎓</span><span>Alunos</span>
         </button>
 
-        <!-- MENU SUSPENSO LATERAL NA OPÇÃO ALUNO (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
         <div class="sidebar-dropdown" id="sidebar-aluno-dropdown" data-roles="gestor,secretario_escolar">
           <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-aluno-toggle" aria-expanded="false">
             <span class="nav-item-left">
@@ -165,7 +163,6 @@
           </div>
         </div>
 
-        <!-- MENU SUSPENSO LATERAL NA OPÇÃO TURMAS (EXCLUSIVO GESTOR ESCOLAR E SECRETÁRIO ESCOLAR) -->
         <div class="sidebar-dropdown" id="sidebar-turmas-dropdown" data-roles="gestor,secretario_escolar">
           <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-turmas-toggle" aria-expanded="false">
             <span class="nav-item-left">
@@ -249,9 +246,7 @@
           </div>
         </div>
 
-        <!-- PAINEL EXCLUSIVO SECRETARIA DE EDUCAÇÃO: NÚMEROS GERAIS + LISTA DE ESCOLAS -->
         <div id="secretaria-home-dashboard" class="sec-dashboard-wrap hidden" data-roles="secretaria">
-          <!-- BLOCO 1: NÚMEROS GERAIS -->
           <div class="sec-overview-card">
             <div class="sec-overview-header">
               <div class="sec-overview-title">
@@ -273,7 +268,6 @@
             </div>
 
             <div class="sec-overview-body">
-              <!-- 4 CARDS SUPERIORES -->
               <div class="sec-kpi-top-grid">
                 <div class="sec-kpi-box sec-kpi-blue">
                   <div class="sec-kpi-label">
@@ -308,7 +302,6 @@
                 </div>
               </div>
 
-              <!-- 3 BARRAS INFERIORES -->
               <div class="sec-kpi-bottom-grid">
                 <div class="sec-pill-stat sec-pill-cyan">
                   <span class="sec-pill-icon" aria-hidden="true">ⓘ</span>
@@ -328,7 +321,6 @@
             </div>
           </div>
 
-          <!-- BLOCO 2: LISTA DE ESCOLAS -->
           <div class="sec-schools-section">
             <div class="sec-schools-header">
               <div class="sec-schools-title-wrap">
@@ -376,7 +368,6 @@
           </div>
         </div>
 
-        <!-- CARDS PADRÃO PARA DEMAIS PERFIS (GESTOR, SECRETÁRIO ESCOLAR, PROFESSOR, MONITOR) -->
         <div class="stats" data-roles="gestor,secretario_escolar,professor,monitor_complementar">
           <div class="stat">
             <span>Escolas</span>
@@ -964,7 +955,7 @@
         </div>
       </section>
 
-      <!-- PÁGINA: CONFIGURAÇÕES INDIVIDUAIS DA TURMA (ABERTA AO CLICAR EM UMA TURMA ESPECÍFICA) -->
+      <!-- PÁGINA: CONFIGURAÇÕES INDIVIDUAIS DA TURMA -->
       <section id="page-turmas" class="page hidden">
         <div class="panel" style="margin-bottom: 14px;">
           <div class="panel-head">
@@ -1666,8 +1657,27 @@
         </div>
       </section>
 
-      <footer>
-        Gestão Escolar Municipal · Todos os direitos reservados
+      <footer class="rodape-sistema">
+        <div class="rodape-box">
+          <p>
+            Usuário ativo ID: <span id="footer-user-id">—</span>,
+            Consumo: <span id="footer-memory-bytes">0</span> bytes
+            T.C.: <span id="footer-load-time">0s</span>
+            Escola ID: <span id="footer-school-id">—</span>
+          </p>
+          <p>
+            Inícia Sessão: <span id="footer-session-start">—</span>
+            Data e hora: <span id="footer-current-datetime">—</span>
+          </p>
+          <p>
+            IP do cookie (login): <span id="footer-login-ip">—</span>
+            IP atual da sessão: <span id="footer-current-ip">—</span>
+          </p>
+          <p>
+            © 2014 - <span id="footer-year">2026</span> v2.1.461.24-11 - Gestão Escolar Municipal - Todos os direitos reservados.
+            Licença [<span id="footer-license-city">não informada</span>]
+          </p>
+        </div>
       </footer>
     </div>
   </div>
