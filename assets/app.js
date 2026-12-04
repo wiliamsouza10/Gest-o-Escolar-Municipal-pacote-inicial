@@ -574,18 +574,30 @@ function renderHeaderAndDashboard() {
   renderSecretariaHomeDashboard();
 
   const identityCard = $("school-identity-card");
-  if (identityCard) {
-    if (schools.length === 1) {
-      const sc = schools[0];
-      identityCard.classList.remove("hidden");
-      if ($("home-school-id")) $("home-school-id").textContent = sc.school_code || sc.id.slice(0, 8).toUpperCase();
-      if ($("home-school-inep")) $("home-school-inep").textContent = sc.inep_code || "Não informado";
-      if ($("home-school-curriculum")) $("home-school-curriculum").textContent = sc.curriculum_offer || "Ensino Regular";
-      if ($("inicio-school-subtitle")) $("inicio-school-subtitle").textContent = `Unidade ativa: ${sc.name}`;
-    } else {
-      identityCard.classList.add("hidden");
-      if ($("inicio-school-subtitle")) {
-        $("inicio-school-subtitle").textContent = "Acompanhe os indicadores consolidados da rede municipal.";
+  const subtitleEl = $("inicio-school-subtitle");
+  const isSecretaria = role === "secretaria";
+
+  if (isSecretaria) {
+    if (identityCard) identityCard.classList.add("hidden");
+    if (subtitleEl) {
+      subtitleEl.textContent = "";
+      subtitleEl.classList.add("hidden");
+    }
+  } else {
+    if (subtitleEl) subtitleEl.classList.remove("hidden");
+    if (identityCard) {
+      if (schools.length === 1) {
+        const sc = schools[0];
+        identityCard.classList.remove("hidden");
+        if ($("home-school-id")) $("home-school-id").textContent = sc.school_code || sc.id.slice(0, 8).toUpperCase();
+        if ($("home-school-inep")) $("home-school-inep").textContent = sc.inep_code || "Não informado";
+        if ($("home-school-curriculum")) $("home-school-curriculum").textContent = sc.curriculum_offer || "Ensino Regular";
+        if (subtitleEl) subtitleEl.textContent = `Unidade ativa: ${sc.name}`;
+      } else {
+        identityCard.classList.add("hidden");
+        if (subtitleEl) {
+          subtitleEl.textContent = "Acompanhe os indicadores consolidados da rede municipal.";
+        }
       }
     }
   }
