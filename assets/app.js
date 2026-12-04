@@ -232,6 +232,12 @@ function applyRoleVisibility() {
       el.classList.add("hidden");
     }
   });
+
+  const navEscolasLabel = $("nav-escolas-label");
+  if (navEscolasLabel) {
+    navEscolasLabel.textContent = role === "secretaria" ? "Cadastro de Escolas" : "Unidades escolares";
+  }
+
   applyCensusValidationPermissions();
 }
 
@@ -249,7 +255,11 @@ function navigateTo(page) {
 
   const titleEl = $("page-title");
   if (titleEl) {
-    titleEl.textContent = PAGE_TITLES[page] || "Gestão Escolar";
+    if (page === "escolas" && getEffectiveRole() === "secretaria") {
+      titleEl.textContent = "Cadastro de Escolas";
+    } else {
+      titleEl.textContent = PAGE_TITLES[page] || "Gestão Escolar";
+    }
   }
 
   applyCensusValidationPermissions();
