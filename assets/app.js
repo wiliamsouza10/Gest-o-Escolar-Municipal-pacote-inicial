@@ -2929,9 +2929,7 @@ function bindProfessorEvents() {
   });
 
   $("prof-download-guide-btn")?.addEventListener("click", () => {
-    const csv = "Matricula_ou_CPF;Nome_Estudante;Nota_Unidade
-00000000000;EXEMPLO DE ESTUDANTE;8.5
-";
+    const csv = "Matricula_ou_CPF;Nome_Estudante;Nota_Unidade\n00000000000;EXEMPLO DE ESTUDANTE;8.5\n";
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -3292,8 +3290,7 @@ function bindProfessorEvents() {
       const st = studentMap.get(en.student_id);
       lines.push(`${normalizeCpf(st?.cpf)};${st?.full_name || "Estudante"};`);
     });
-    const blob = new Blob([lines.join("
-")], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `planilha_notas_${classId.slice(0, 6)}.csv`;
@@ -3312,9 +3309,7 @@ function bindProfessorEvents() {
     const reader = new FileReader();
     reader.onload = () => {
       const text = String(reader.result || "");
-      const rows = text.split(/
-?
-/).slice(1).filter(Boolean);
+      const rows = text.split(/\r?\n/).slice(1).filter(Boolean);
       const enrolled = state.enrollments.filter((en) => en.class_id === classId && en.status === "ativa");
       const studentMap = new Map(state.students.map((s) => [s.id, s]));
       let imported = 0;
