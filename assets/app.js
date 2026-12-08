@@ -61,7 +61,7 @@ const ROLE_LABELS = {
   gestor: "Gestor(a) Escolar",
   secretario_escolar: "Secretário(a) Escolar",
   professor: "Professor(a)",
-  monitor_complementar: "Professor(a) das Diversificadas",
+  monitor_complementar: "Professor(a) de Atividade Complementar",
 };
 
 const PAGE_TITLES = {
@@ -485,7 +485,7 @@ function renderSecretariaHomeDashboard() {
 
   // Profissionais da educação (gestores, secretários escolares, professores) e colaboradores (monitores)
   const scopedSchoolIds = new Set(schools.map((s) => s.id));
-  const educationRoles = new Set(["gestor", "secretario_escolar", "professor"]);
+  const educationRoles = new Set(["gestor", "secretario_escolar", "professor", "monitor_complementar"]);
   const educationProfessionals = state.profiles.filter(
     (p) =>
       p.active !== false &&
@@ -1429,7 +1429,7 @@ function renderUsers() {
         <option value="gestor">Gestor escolar</option>
         <option value="secretario_escolar">Secretário escolar</option>
         <option value="professor">Professor</option>
-        <option value="monitor_complementar">Professor das diversificadas / Monitor</option>
+        <option value="monitor_complementar">Professor de Atividade Complementar / Diversificadas</option>
         <option value="secretaria">Secretaria de Educação</option>
       `;
       if (currentVal) roleSelect.value = currentVal;
