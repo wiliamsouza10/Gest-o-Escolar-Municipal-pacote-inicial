@@ -319,7 +319,7 @@
           <span>📈</span><span>Relatórios</span>
         </button>
 
-        <button type="button" class="nav-item" data-page="usuarios" data-roles="secretaria">
+        <button type="button" class="nav-item" data-page="usuarios" data-roles="secretaria,gestor,secretario_escolar">
           <span>👥</span><span>Usuários</span>
         </button>
       </nav>
@@ -1749,11 +1749,11 @@
                 <option value="gestor">Gestor escolar</option>
                 <option value="secretario_escolar">Secretário escolar</option>
                 <option value="professor">Professor</option>
-                <option value="monitor_complementar">Monitor de atividade complementar</option>
+                <option value="monitor_complementar">Professor das diversificadas / Monitor</option>
                 <option value="secretaria">Secretaria de Educação</option>
               </select>
             </label>
-            <label>Unidade escolar<select name="school_id" id="user-school"></select></label>
+            <label id="user-school-label">Unidade escolar<select name="school_id" id="user-school"></select></label>
             <button type="submit" class="primary">Cadastrar usuário</button>
           </form>
         </div>
