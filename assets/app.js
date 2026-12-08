@@ -242,6 +242,9 @@ function applyRoleVisibility() {
 }
 
 function navigateTo(page) {
+  if (page === "matriz" && getEffectiveRole() === "secretaria") {
+    page = "inicio";
+  }
   const targetId = `page-${page}`;
   const targetEl = $(targetId);
   if (!targetEl) return;
