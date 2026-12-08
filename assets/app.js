@@ -61,7 +61,7 @@ const ROLE_LABELS = {
   gestor: "Gestor(a) Escolar",
   secretario_escolar: "Secretário(a) Escolar",
   professor: "Professor(a)",
-  monitor_complementar: "Monitor(a) Complementar",
+  monitor_complementar: "Professor(a) das Diversificadas",
 };
 
 const PAGE_TITLES = {
@@ -471,6 +471,7 @@ function renderSecretariaHomeDashboard() {
   const specialEnrollments = activeEnrollments.filter((e) => aeeClassIds.has(e.class_id));
   const enrollmentChanges = allScopedEnrollments.filter((e) => e.status !== "ativa");
 
+  // Alunos únicos: prioriza estudantes cadastrados no escopo (deduplicados por CPF quando informado ou por ID)
   const uniqueStudentKeys = new Set();
   students.forEach((st) => {
     const cpf = normalizeCpf(st.cpf);
@@ -482,6 +483,7 @@ function renderSecretariaHomeDashboard() {
     }
   });
 
+  // Profissionais da educação (gestores, secretários escolares, professores) e colaboradores (monitores)
   const scopedSchoolIds = new Set(schools.map((s) => s.id));
   const educationRoles = new Set(["gestor", "secretario_escolar", "professor"]);
   const educationProfessionals = state.profiles.filter(
@@ -516,6 +518,7 @@ function renderSecretariaHomeDashboard() {
     $("sec-home-mudancas-matricula").textContent = formatNumberPtBR(enrollmentChanges.length);
   }
 
+  // Lista de Escolas (com filtro por nome ou INEP)
   const filterQuery = String($("sec-home-school-filter")?.value || "").trim().toLowerCase();
   const visibleSchools = schools
     .filter((s) => {
@@ -674,9 +677,16 @@ function renderSchoolSelectors() {
 
   const userSchoolSel = $("user-school");
   if (userSchoolSel) {
-    userSchoolSel.innerHTML =
-      `<option value="">Sem vínculo específico (Rede)</option>` +
-      allSchools.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("");
+    const role = getEffectiveRole();
+    if (role === "gestor" || role === "secretario_escolar") {
+      userSchoolSel.innerHTML = schools
+        .map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`)
+        .join("");
+    } else {
+      userSchoolSel.innerHTML =
+        `<option value="">Sem vínculo específico (Rede)</option>` +
+        allSchools.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("");
+    }
   }
 
   const transferTargetSel = $("internal-transfer-school");
@@ -688,7 +698,9 @@ function renderSchoolSelectors() {
       .join("");
   }
 
-  const teachers = state.profiles.filter((p) => p.role === "professor" && p.active !== false);
+  const teachers = state.profiles.filter(
+    (p) => (p.role === "professor" || p.role === "monitor_complementar") && p.active !== false
+  );
   const teacherOptions =
     `<option value="">Selecione um(a) professor(a)</option>` +
     teachers.map((t) => `<option value="${t.id}">${escapeHtml(t.full_name)}</option>`).join("");
@@ -1400,18 +1412,63 @@ function renderReports() {
 }
 
 function renderUsers() {
+  const role = getEffectiveRole();
+  const isSchoolAdmin = role === "gestor" || role === "secretario_escolar";
+  const scopedSchoolId = getScopedSchoolId();
+
+  const roleSelect = $("user-role-select");
+  if (roleSelect) {
+    const currentVal = roleSelect.value;
+    if (isSchoolAdmin) {
+      roleSelect.innerHTML = `
+        <option value="professor">Professor</option>
+        <option value="monitor_complementar">Professor das diversificadas</option>
+      `;
+      if (currentVal === "professor" || currentVal === "monitor_complementar") {
+        roleSelect.value = currentVal;
+      }
+    } else {
+      roleSelect.innerHTML = `
+        <option value="gestor">Gestor escolar</option>
+        <option value="secretario_escolar">Secretário escolar</option>
+        <option value="professor">Professor</option>
+        <option value="monitor_complementar">Professor das diversificadas / Monitor</option>
+        <option value="secretaria">Secretaria de Educação</option>
+      `;
+      if (currentVal) roleSelect.value = currentVal;
+    }
+  }
+
+  const hintEl = $("user-form-hint");
+  if (hintEl) {
+    hintEl.textContent = isSchoolAdmin
+      ? "Como Gestor ou Secretário Escolar, você pode cadastrar Professores e Professores das Diversificadas vinculados à sua unidade escolar (login via CPF e Senha)."
+      : "Para Secretário escolar, Gestor escolar e Professor, o login será feito com CPF e Senha.";
+  }
+
   const tbody = $("users-body");
   if (!tbody) return;
   const schoolMap = new Map(state.schools.map((s) => [s.id, s.name]));
 
-  if (!state.profiles.length) {
+  const visibleProfiles = isSchoolAdmin
+    ? state.profiles.filter(
+        (p) =>
+          p.school_id === scopedSchoolId &&
+          (p.role === "professor" || p.role === "monitor_complementar")
+      )
+    : state.profiles;
+
+  if (!visibleProfiles.length) {
     tbody.innerHTML = `<tr><td colspan="5" class="muted">Nenhum usuário encontrado.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = state.profiles
-    .map(
-      (p) => `
+  tbody.innerHTML = visibleProfiles
+    .map((p) => {
+      const canDelete =
+        p.id !== state.user?.id &&
+        (!isSchoolAdmin || (p.role === "professor" || p.role === "monitor_complementar"));
+      return `
       <tr>
         <td><strong>${escapeHtml(p.full_name)}</strong></td>
         <td>${escapeHtml(formatCpf(p.cpf))}</td>
@@ -1419,14 +1476,16 @@ function renderUsers() {
         <td>${escapeHtml(schoolMap.get(p.school_id) || "Rede Municipal")}</td>
         <td>
           ${
-            p.id !== state.user?.id
-              ? `<button type="button" class="turma-delete-btn" data-delete-user="${p.id}">Excluir</button>`
-              : `<span class="muted small">Sessão atual</span>`
+            p.id === state.user?.id
+              ? `<span class="muted small">Sessão atual</span>`
+              : canDelete
+                ? `<button type="button" class="turma-delete-btn" data-delete-user="${p.id}">Excluir</button>`
+                : `<span class="muted small">—</span>`
           }
         </td>
       </tr>
-    `
-    )
+    `;
+    })
     .join("");
 }
 
@@ -1510,6 +1569,7 @@ async function handleSessionUser(user) {
 }
 
 function bindEvents() {
+  // Login
   $("login-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (state.isSigningIn) return;
@@ -1549,6 +1609,7 @@ function bindEvents() {
     }
   });
 
+  // Links auxiliares na tela de login
   $("forgot-password-link")?.addEventListener("click", async (e) => {
     e.preventDefault();
     const rawUser = $("email")?.value || "";
@@ -1581,11 +1642,13 @@ function bindEvents() {
     }
   });
 
+  // Logout
   $("logout")?.addEventListener("click", async () => {
     await supabase.auth.signOut();
     await handleSessionUser(null);
   });
 
+  // Navegação lateral
   document.querySelectorAll(".nav-item[data-page], .sidebar-subitem[data-page], .quick[data-goto]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const page = btn.getAttribute("data-page") || btn.getAttribute("data-goto");
@@ -1593,6 +1656,7 @@ function bindEvents() {
     });
   });
 
+  // Dropdowns da barra lateral
   [
     ["sidebar-aluno-toggle", "sidebar-aluno-dropdown", "sidebar-aluno-submenu"],
     ["sidebar-turmas-toggle", "sidebar-turmas-dropdown", "sidebar-turmas-submenu"],
@@ -1608,6 +1672,7 @@ function bindEvents() {
     });
   });
 
+  // Filtro de escola na topbar (Secretaria)
   $("secretaria-school-search")?.addEventListener("change", (e) => {
     const val = String(e.target.value || "").toLowerCase();
     const found = state.schools.find(
@@ -1649,6 +1714,7 @@ function bindEvents() {
     renderAll();
   });
 
+  // Cadastrar nova turma
   const currentYear = new Date().getFullYear();
   if ($("class-school-year")) $("class-school-year").value = currentYear;
 
@@ -1689,6 +1755,7 @@ function bindEvents() {
     navigateTo("gerenciar-turma");
   });
 
+  // Gerenciar Turma (Abrir, Editar, Excluir)
   $("manage-class-search")?.addEventListener("input", () => renderClasses());
 
   $("manage-classes-body")?.addEventListener("click", (e) => {
@@ -1803,6 +1870,7 @@ function bindEvents() {
     await loadAllData();
   });
 
+  // Abas internas da turma selecionada
   document.querySelectorAll(".turma-settings-item[data-turma-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".turma-settings-item").forEach((b) => b.classList.remove("active"));
@@ -1816,6 +1884,7 @@ function bindEvents() {
     navigateTo("gerenciar-turma");
   });
 
+  // Cadastro de Aluno
   $("student-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -1848,6 +1917,7 @@ function bindEvents() {
     await loadAllData();
   });
 
+  // Gerenciar Aluno
   $("manage-student-search")?.addEventListener("input", () => renderStudents());
 
   $("manage-students-body")?.addEventListener("click", (e) => {
@@ -1907,6 +1977,7 @@ function bindEvents() {
     await loadAllData();
   });
 
+  // Matrículas
   $("enrollment-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -1957,6 +2028,7 @@ function bindEvents() {
     await loadAllData();
   });
 
+  // Diário de classe
   $("lesson-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -2043,6 +2115,7 @@ function bindEvents() {
     await loadAllData();
   });
 
+  // Matriz Curricular e Monitores
   $("curriculum-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -2089,6 +2162,7 @@ function bindEvents() {
     await loadAllData();
   });
 
+  // Censo Escolar (blocos e cadastro de escola)
   $("toggle-school-census-panel")?.addEventListener("click", () => {
     $("school-census-panel")?.classList.toggle("hidden");
     applyCensusValidationPermissions();
@@ -2186,15 +2260,38 @@ function bindEvents() {
     await loadAllData();
   });
 
+  // Usuários (Edge Function create-user)
   $("user-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const currentRole = getEffectiveRole();
+    const isSchoolAdmin = currentRole === "gestor" || currentRole === "secretario_escolar";
     const role = String(fd.get("role") || "");
+
+    if (isSchoolAdmin && role !== "professor" && role !== "monitor_complementar") {
+      showNotice("Seu perfil permite cadastrar apenas Professor ou Professor das diversificadas.", true);
+      return;
+    }
+
     const cpfDigits = normalizeCpf(fd.get("cpf"));
+    if (cpfDigits.length !== 11) {
+      showNotice("Informe um CPF válido com 11 dígitos.", true);
+      return;
+    }
+
     let email = String(fd.get("email") || "").trim().toLowerCase();
 
     if (!email && cpfDigits.length === 11) {
       email = `cpf.${cpfDigits}@gestaoescolar.local`;
+    }
+
+    const schoolId = isSchoolAdmin
+      ? getScopedSchoolId()
+      : String(fd.get("school_id") || "") || null;
+
+    if (isSchoolAdmin && !schoolId) {
+      showNotice("Sua conta não possui unidade escolar vinculada.", true);
+      return;
     }
 
     const { data: sessionData } = await supabase.auth.getSession();
@@ -2213,7 +2310,7 @@ function bindEvents() {
         email,
         password: String(fd.get("password") || ""),
         role,
-        school_id: String(fd.get("school_id") || "") || null,
+        school_id: schoolId,
         municipality_id: state.profile?.municipality_id || null,
       }),
     });
@@ -2261,6 +2358,7 @@ function bindEvents() {
     await loadAllData();
   });
 
+  // Licenciamento de Cidades (Proprietário)
   $("city-license-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -2329,6 +2427,7 @@ function bindEvents() {
     await loadAllData();
   });
 
+  // Transferências
   $("internal-transfer-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -2386,6 +2485,7 @@ function bindEvents() {
     await loadAllData();
   });
 }
+
 
 function getProfStorageKey() {
   return `sge_prof_data_${state.user?.id || "anon"}`;
@@ -2834,7 +2934,9 @@ function bindProfessorEvents() {
   });
 
   $("prof-download-guide-btn")?.addEventListener("click", () => {
-    const csv = "Matricula_ou_CPF;Nome_Estudante;Nota_Unidade\n00000000000;EXEMPLO DE ESTUDANTE;8.5\n";
+    const csv = "Matricula_ou_CPF;Nome_Estudante;Nota_Unidade
+00000000000;EXEMPLO DE ESTUDANTE;8.5
+";
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -3167,6 +3269,7 @@ function bindProfessorEvents() {
     const unit = $("prof-grades-unit")?.value || "I Unidade";
     const subject = String($("prof-grades-subject")?.value || "Geral").trim() || "Geral";
     if (!classId) return;
+
     document.querySelectorAll("#prof-grades-body tr[data-grade-student]").forEach((row) => {
       const sid = row.getAttribute("data-grade-student");
       const val = row.querySelector(".prof-grade-input")?.value;
@@ -3194,7 +3297,8 @@ function bindProfessorEvents() {
       const st = studentMap.get(en.student_id);
       lines.push(`${normalizeCpf(st?.cpf)};${st?.full_name || "Estudante"};`);
     });
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([lines.join("
+")], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `planilha_notas_${classId.slice(0, 6)}.csv`;
@@ -3210,13 +3314,16 @@ function bindProfessorEvents() {
       showNotice("Selecione a turma antes de importar a planilha.", true);
       return;
     }
-    const enrolled = state.enrollments.filter((en) => en.class_id === classId && en.status === "ativa");
-    const studentMap = new Map(state.students.map((s) => [s.id, s]));
     const reader = new FileReader();
     reader.onload = () => {
       const text = String(reader.result || "");
-      const rows = text.split(/\r?\n/).slice(1).filter(Boolean);
+      const rows = text.split(/
+?
+/).slice(1).filter(Boolean);
+      const enrolled = state.enrollments.filter((en) => en.class_id === classId && en.status === "ativa");
+      const studentMap = new Map(state.students.map((s) => [s.id, s]));
       let imported = 0;
+
       rows.forEach((line) => {
         const [cpfRaw, nameRaw, gradeRaw] = line.split(/[;,]/).map((s) => s.trim());
         if (!gradeRaw) return;
@@ -3309,23 +3416,16 @@ function bindProfessorEvents() {
   });
 }
 
+
 async function init() {
   setAuthLayout(false);
   bindEvents();
   bindProfessorEvents();
 
   const { data } = await supabase.auth.getSession();
-  await handleSessionUser(data?.session?.user || null);
-
-  supabase.auth.onAuthStateChange(async (event, session) => {
-    if (event === "SIGNED_OUT") {
-      await handleSessionUser(null);
-    } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-      if (session?.user && !state.isSigningIn) {
-        await handleSessionUser(session.user);
-      }
-    }
-  });
+  if (data?.session?.user) {
+    await handleSessionUser(data.session.user);
+  }
 }
 
 init();
