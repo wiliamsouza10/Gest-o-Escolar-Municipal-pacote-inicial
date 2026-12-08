@@ -187,11 +187,127 @@
           <span>🪪</span><span>Matrículas</span>
         </button>
 
-        <button type="button" class="nav-item" data-page="diario" data-roles="gestor,secretario_escolar,professor">
+        <!-- MENUS EXCLUSIVOS DO PERFIL PROFESSOR -->
+        <div class="sidebar-dropdown" id="sidebar-prof-ensino-dropdown" data-roles="professor">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-prof-ensino-toggle" aria-expanded="false">
+            <span class="nav-item-left">
+              <span>📚</span><span>Ensino</span>
+            </span>
+            <span class="sidebar-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="sidebar-submenu hidden" id="sidebar-prof-ensino-submenu">
+            <button type="button" class="sidebar-subitem" data-page="prof-minhas-turmas">
+              <span>🏫 Minhas Turmas</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-meus-horarios">
+              <span>🕒 Meus Horários</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-calendario-escolar">
+              <span>📅 Calendário Escolar</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-cronograma-matricula">
+              <span>🗓 Cronograma de Matrícula</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-atualizar-formacoes">
+              <span>🎓 Atualizar Minhas Formações</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-estagio-docencia">
+              <span>🧑‍🏫 Acompanhamento de estágio de docência</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-dropdown" id="sidebar-prof-frequencia-dropdown" data-roles="professor">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-prof-frequencia-toggle" aria-expanded="false">
+            <span class="nav-item-left">
+              <span>📆</span><span>Frequência</span>
+            </span>
+            <span class="sidebar-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="sidebar-submenu hidden" id="sidebar-prof-frequencia-submenu">
+            <button type="button" class="sidebar-subitem" data-page="prof-informar-frequencia">
+              <span>✅ Informar Frequência</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-mapa-frequencia">
+              <span>📊 Visualizar Mapa de Frequência</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-dropdown" id="sidebar-prof-diario-dropdown" data-roles="professor">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-prof-diario-toggle" aria-expanded="false">
+            <span class="nav-item-left">
+              <span>📘</span><span>Diário</span>
+            </span>
+            <span class="sidebar-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="sidebar-submenu hidden" id="sidebar-prof-diario-submenu">
+            <button type="button" class="sidebar-subitem" data-page="prof-conteudo-ministrado">
+              <span>✍️ Informar Conteúdo Ministrado</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-gerenciar-avaliacoes">
+              <span>📝 Gerenciar Avaliações das Unidades</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-emitir-diario">
+              <span>🖨 Emitir Diário de Classe</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-plano-curso">
+              <span>📑 Visualizar Plano de Curso do Componente Curricular/Disciplina</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-atividades-nao-presenciais">
+              <span>💻 Gerenciar Atividades Não Presenciais</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-dropdown" id="sidebar-prof-notas-dropdown" data-roles="professor">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-prof-notas-toggle" aria-expanded="false">
+            <span class="nav-item-left">
+              <span>🧮</span><span>Notas</span>
+            </span>
+            <span class="sidebar-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="sidebar-submenu hidden" id="sidebar-prof-notas-submenu">
+            <button type="button" class="sidebar-subitem" data-page="prof-lancar-resultados">
+              <span>📥 Lançar Resultados</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-avaliacoes-nao-realizadas">
+              <span>⚠️ Verificar Avaliações não realizadas</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-dropdown" id="sidebar-prof-relatorios-dropdown" data-roles="professor">
+          <button type="button" class="nav-item sidebar-dropdown-toggle" id="sidebar-prof-relatorios-toggle" aria-expanded="false">
+            <span class="nav-item-left">
+              <span>📈</span><span>Relatórios</span>
+            </span>
+            <span class="sidebar-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="sidebar-submenu hidden" id="sidebar-prof-relatorios-submenu">
+            <button type="button" class="sidebar-subitem" data-page="prof-rel-estudantes-assinatura">
+              <span>📋 Relatório de Estudantes por Turma com Assinatura</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-rel-turmas-consolidadas">
+              <span>📑 Relatório de Turmas Consolidadas e Não Consolidadas por Professor</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-rel-rpp-hibrido">
+              <span>🔄 Relatório de Turmas de RPP Híbrido</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-rel-minhas-rpp">
+              <span>📂 Minhas Turmas de RPP</span>
+            </button>
+            <button type="button" class="sidebar-subitem" data-page="prof-rel-estudante-pcd">
+              <span>♿ Estudante PCD</span>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="nav-item" data-page="diario" data-roles="gestor,secretario_escolar">
           <span>📘</span><span>Diário de classe</span>
         </button>
 
-        <button type="button" class="nav-item" data-page="matriz" data-roles="gestor,secretario_escolar,professor,monitor_complementar">
+        <button type="button" class="nav-item" data-page="matriz" data-roles="gestor,secretario_escolar,monitor_complementar">
           <span>📚</span><span>Matriz curricular</span>
         </button>
 
@@ -229,6 +345,13 @@
           <button type="button" id="secretaria-clear-school" class="secondary small">Toda a rede</button>
         </div>
 
+        <div class="inline-controls prof-topbar-actions hidden" id="prof-topbar-actions" data-roles="professor">
+          <button type="button" class="secondary small" data-goto="prof-calendario-escolar">📅 Calendário Escolar <span id="prof-topbar-year">2026</span></button>
+          <button type="button" class="secondary small" id="prof-open-ticket-btn">🎫 Abrir Chamado</button>
+          <button type="button" class="secondary small" id="prof-change-pass-btn">🔑 Alterar senha</button>
+          <button type="button" class="secondary small" id="prof-help-btn">❓ Ajuda</button>
+          <span class="tiny" id="prof-session-timer" title="Tempo de Sessão">Sessão: 00:00</span>
+        </div>
         <span class="secure">● Sessão ativa</span>
       </header>
 
@@ -376,6 +499,102 @@
           </div>
         </div>
 
+        <!-- PAINEL EXCLUSIVO DO PERFIL PROFESSOR -->
+        <div id="professor-home-dashboard" class="prof-home-wrap hidden" data-roles="professor">
+          <div class="prof-home-grid">
+            <div class="prof-home-main">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h3>Quadro de Avisos e Alocação Docente</h3>
+                    <p class="muted small" id="prof-school-unit-label">Unidade Escolar vinculada ao docente</p>
+                  </div>
+                  <button type="button" class="secondary small" id="prof-alterar-vinculo-btn">Alterar vínculo</button>
+                </div>
+
+                <div class="prof-notices-box">
+                  <p class="small" id="prof-news-status"><strong>Notícias:</strong> Não há notícias cadastradas.</p>
+                  <div id="prof-allocation-alert" class="notice bad" style="margin: 8px 0 0;">
+                    Você não está alocado/programado em turma no ano letivo atual. Por favor, entre em contato com a Gestão Escolar.
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel" id="prof-spreadsheet-feature-card">
+                <div class="panel-head">
+                  <div>
+                    <span class="eyebrow">Nova Funcionalidade</span>
+                    <h3>Lance notas por planilha</h3>
+                    <p class="muted small">Ganhe tempo e garanta que as notas foram gravadas corretamente: <strong>Diário de Classe Digital &gt; Notas &gt; Lançar Resultados</strong>.</p>
+                  </div>
+                  <button type="button" id="prof-toggle-feature-card" class="secondary small">Minimizar</button>
+                </div>
+
+                <div id="prof-spreadsheet-feature-body">
+                  <div class="inline-controls" style="margin-bottom: 12px;">
+                    <button type="button" class="primary small" data-goto="prof-lancar-resultados">📥 Importar notas por planilha</button>
+                    <button type="button" class="secondary small" id="prof-view-step-by-step">Ver passo a passo</button>
+                    <button type="button" class="secondary small" id="prof-download-guide-btn">Baixar guia rápido (CSV/Modelo)</button>
+                  </div>
+
+                  <div id="prof-step-by-step-box" class="panel-sub hidden">
+                    <h4>Passo a passo — Importar notas por planilha</h4>
+                    <ol class="small" style="margin: 0; padding-left: 20px;">
+                      <li>Acesse <strong>Notas &gt; Lançar Resultados</strong> e selecione a turma e a unidade avaliativa.</li>
+                      <li>Baixe o modelo de planilha com a lista de estudantes enturmados.</li>
+                      <li>Preencha as notas no arquivo CSV/planilha e faça o upload para gravação automática no diário.</li>
+                    </ol>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel prof-profile-card">
+              <div class="prof-profile-top">
+                <div class="prof-photo-frame" id="prof-photo-preview">
+                  <span id="prof-photo-initials">PR</span>
+                  <img id="prof-photo-img" src="" alt="Foto do Professor" class="hidden">
+                </div>
+                <div class="prof-photo-actions">
+                  <input type="file" id="prof-photo-input" accept="image/*" class="hidden">
+                  <button type="button" class="secondary small" id="prof-change-photo-btn">📷 Trocar Foto</button>
+                  <button type="button" class="secondary small" id="prof-edit-profile-btn">✏️ Editar Dados do Perfil</button>
+                </div>
+              </div>
+
+              <div class="panel-sub">
+                <h4 id="prof-card-heading">PROF. DOCENTE</h4>
+                <p class="eyebrow" style="margin-top: 4px;">Dados Pessoais</p>
+                <div class="prof-personal-list small">
+                  <div><span class="muted">Nome:</span> <strong id="prof-info-nome">—</strong></div>
+                  <div><span class="muted">Matrícula:</span> <strong id="prof-info-matricula">—</strong></div>
+                  <div><span class="muted">Categoria:</span> <strong id="prof-info-categoria">PROFESSOR</strong></div>
+                  <div><span class="muted">Regime Trabalho:</span> <strong id="prof-info-regime">20h</strong></div>
+                  <div><span class="muted">E-mail:</span> <strong id="prof-info-email">—</strong></div>
+                </div>
+              </div>
+
+              <form id="prof-edit-profile-form" class="panel-sub hidden">
+                <h4>Editar Dados do Perfil</h4>
+                <label>Nome completo<input type="text" name="full_name" id="prof-edit-nome" required></label>
+                <label>Matrícula<input type="text" name="registration_number" id="prof-edit-matricula" placeholder="Ex.: 92057249"></label>
+                <label>Regime de Trabalho
+                  <select name="work_regime" id="prof-edit-regime">
+                    <option value="20h">20h</option>
+                    <option value="40h">40h</option>
+                    <option value="Dedicação Exclusiva">Dedicação Exclusiva</option>
+                  </select>
+                </label>
+                <label>E-mail institucional<input type="email" name="email" id="prof-edit-email"></label>
+                <div class="inline-controls">
+                  <button type="submit" class="primary small">Salvar perfil</button>
+                  <button type="button" id="prof-cancel-edit-profile" class="secondary small">Cancelar</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
         <!-- CARDS PADRÃO PARA DEMAIS PERFIS (GESTOR, SECRETÁRIO ESCOLAR, PROFESSOR, MONITOR) -->
         <div class="stats" data-roles="gestor,secretario_escolar,professor,monitor_complementar">
           <div class="stat">
@@ -438,12 +657,32 @@
               <strong>Usuários e Equipe</strong>
               <span>Gerenciar gestores, professores e colaboradores</span>
             </button>
-            <button type="button" class="quick" data-goto="diario" data-roles="professor">
-              <b>📘</b>
-              <strong>Diário de classe</strong>
-              <span>Registrar aulas e frequência</span>
+            <button type="button" class="quick" data-goto="prof-minhas-turmas" data-roles="professor">
+              <b>🏫</b>
+              <strong>Minhas Turmas</strong>
+              <span>Visualizar turmas alocadas e horários</span>
             </button>
-            <button type="button" class="quick" data-goto="matriz" data-roles="professor,monitor_complementar">
+            <button type="button" class="quick" data-goto="prof-informar-frequencia" data-roles="professor">
+              <b>📆</b>
+              <strong>Informar Frequência</strong>
+              <span>Chamada diária e mapa de frequência</span>
+            </button>
+            <button type="button" class="quick" data-goto="prof-conteudo-ministrado" data-roles="professor">
+              <b>📘</b>
+              <strong>Diário de Classe</strong>
+              <span>Conteúdo ministrado, plano e avaliações</span>
+            </button>
+            <button type="button" class="quick" data-goto="prof-lancar-resultados" data-roles="professor">
+              <b>🧮</b>
+              <strong>Lançar Resultados</strong>
+              <span>Notas por unidade ou importação por planilha</span>
+            </button>
+            <button type="button" class="quick" data-goto="prof-rel-estudantes-assinatura" data-roles="professor">
+              <b>📈</b>
+              <strong>Relatórios Docentes</strong>
+              <span>Listas de assinatura, RPP e Estudante PCD</span>
+            </button>
+            <button type="button" class="quick" data-goto="matriz" data-roles="monitor_complementar">
               <b>📚</b>
               <strong>Matriz curricular</strong>
               <span>Consultar componentes e atividades</span>
@@ -1537,6 +1776,583 @@
                 </tr>
               </thead>
               <tbody id="users-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           PÁGINAS EXCLUSIVAS DO PERFIL PROFESSOR (ENSINO, FREQUÊNCIA, DIÁRIO, NOTAS, RELATÓRIOS)
+           ===================================================================== -->
+
+      <section id="page-prof-minhas-turmas" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Minhas Turmas</h3>
+              <p class="muted small">Turmas regulares, AEE e RPP alocadas ao seu perfil no ano letivo.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Turma</th>
+                  <th>Etapa / Série</th>
+                  <th>Turno</th>
+                  <th>Ano Letivo</th>
+                  <th>Alunos</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="prof-minhas-turmas-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-meus-horarios" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Meus Horários</h3>
+              <p class="muted small">Grade horária semanal vinculada às suas turmas e componentes curriculares.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Turma</th>
+                  <th>Turno</th>
+                  <th>Início</th>
+                  <th>Término</th>
+                  <th>Etapa</th>
+                  <th>Unidade Escolar</th>
+                </tr>
+              </thead>
+              <tbody id="prof-meus-horarios-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-calendario-escolar" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Calendário Escolar</h3>
+              <p class="muted small">Datas letivas, unidades avaliativas, recessos e fechamento do diário.</p>
+            </div>
+          </div>
+          <div class="stats">
+            <div class="stat"><span>Ano Letivo</span><strong id="prof-cal-year">2026</strong><small>Calendário oficial</small></div>
+            <div class="stat"><span>Dias Letivos Previstos</span><strong>200</strong><small>LDB / Rede</small></div>
+            <div class="stat"><span>Unidades Letivas</span><strong>3 Unidades</strong><small>Períodos avaliativos</small></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Período / Unidade</th>
+                  <th>Início Previsto</th>
+                  <th>Término Previsto</th>
+                  <th>Situação</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>I Unidade Letiva</strong></td><td>Fevereiro</td><td>Maio</td><td>Em andamento / Encerrada conforme cronograma</td></tr>
+                <tr><td><strong>II Unidade Letiva</strong></td><td>Maio</td><td>Agosto</td><td>Programada</td></tr>
+                <tr><td><strong>III Unidade Letiva</strong></td><td>Setembro</td><td>Dezembro</td><td>Programada</td></tr>
+                <tr><td><strong>Recuperação Final / RPP</strong></td><td>Dezembro</td><td>Dezembro</td><td>Consolidação final</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-cronograma-matricula" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Cronograma de Matrícula</h3>
+              <p class="muted small">Acompanhamento das etapas de renovação, transferência e matrícula nova na unidade escolar.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Etapa</th>
+                  <th>Público-alvo</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>1ª Etapa — Renovação de Matrícula</strong></td><td>Estudantes da própria unidade escolar</td><td>Concluída</td></tr>
+                <tr><td><strong>2ª Etapa — Transferência na Rede</strong></td><td>Estudantes oriundos de outras escolas da rede</td><td>Concluída</td></tr>
+                <tr><td><strong>3ª Etapa — Matrícula Nova / Vagas Remanescentes</strong></td><td>Novos ingressantes e Educação Especial (AEE)</td><td>Ativa</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-atualizar-formacoes" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Atualizar Minhas Formações</h3>
+              <p class="muted small">Mantenha sua titulação, licenciatura e pós-graduação atualizadas para o Censo Escolar.</p>
+            </div>
+          </div>
+          <form id="prof-formacao-form" class="form-grid">
+            <label>Nível de Escolaridade / Titulação *
+              <select name="degree_level" required>
+                <option value="Licenciatura Plena">Licenciatura Plena</option>
+                <option value="Especialização (Pós-Graduação Lato Sensu)">Especialização (Pós-Graduação Lato Sensu)</option>
+                <option value="Mestrado">Mestrado</option>
+                <option value="Doutorado">Doutorado</option>
+                <option value="Magistério / Normal Médio">Magistério / Normal Médio</option>
+              </select>
+            </label>
+            <label>Curso / Área de Formação *<input type="text" name="course_name" required placeholder="Ex.: Licenciatura em Matemática"></label>
+            <label>Instituição de Ensino *<input type="text" name="institution" required placeholder="Ex.: UNEB / UESB / UFBA"></label>
+            <label>Ano de Conclusão *<input type="number" name="conclusion_year" min="1970" max="2030" required placeholder="2020"></label>
+            <button type="submit" class="primary">Salvar formação</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div><h3>Formações cadastradas</h3></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Titulação</th>
+                  <th>Curso / Área</th>
+                  <th>Instituição</th>
+                  <th>Ano</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="prof-formacoes-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-estagio-docencia" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Acompanhamento de Estágio de Docência</h3>
+              <p class="muted small">Registro e supervisão de estagiários de licenciatura acompanhados em suas turmas.</p>
+            </div>
+          </div>
+          <form id="prof-estagio-form" class="form-grid">
+            <label>Nome do(a) Estagiário(a) *<input type="text" name="intern_name" required placeholder="Nome completo"></label>
+            <label>Instituição Superior (IES) *<input type="text" name="ies_name" required placeholder="Universidade / Faculdade"></label>
+            <label>Turma acompanhada *<select name="class_id" id="prof-estagio-class" required></select></label>
+            <label>Carga horária (h)<input type="number" name="hours" value="40" min="1"></label>
+            <button type="submit" class="primary">Registrar estágio</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><div><h3>Estágios registrados</h3></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Estagiário(a)</th><th>IES</th><th>Turma</th><th>Carga Horária</th></tr>
+              </thead>
+              <tbody id="prof-estagios-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-informar-frequencia" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Informar Frequência</h3>
+              <p class="muted small">Selecione a turma e a data da aula para registrar presença ou falta dos estudantes.</p>
+            </div>
+            <div class="inline-controls">
+              <select id="prof-attendance-class"></select>
+              <input type="date" id="prof-attendance-date">
+              <button type="button" id="prof-load-attendance" class="secondary">Carregar estudantes</button>
+            </div>
+          </div>
+          <div id="prof-attendance-list" class="attendance-list"></div>
+          <div>
+            <button type="button" id="prof-save-attendance" class="primary hidden">Salvar frequência</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-mapa-frequencia" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Visualizar Mapa de Frequência</h3>
+              <p class="muted small">Consolidado de presenças, faltas e percentual de frequência por estudante da turma.</p>
+            </div>
+            <div class="inline-controls">
+              <select id="prof-mapa-freq-class"></select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Estudante</th>
+                  <th>Presenças</th>
+                  <th>Faltas</th>
+                  <th>Faltas Justificadas</th>
+                  <th>% Frequência</th>
+                </tr>
+              </thead>
+              <tbody id="prof-mapa-freq-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-conteudo-ministrado" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Informar Conteúdo Ministrado</h3>
+              <p class="muted small">Registre a data, o componente curricular e os objetos de conhecimento trabalhados em sala.</p>
+            </div>
+          </div>
+          <form id="prof-lesson-form" class="form-grid">
+            <label>Turma *<select name="class_id" id="prof-diary-class" required></select></label>
+            <label>Data da aula *<input type="date" name="lesson_date" required></label>
+            <label>Componente curricular *<input type="text" name="subject" required placeholder="Ex.: Língua Portuguesa"></label>
+            <label style="grid-column: 1 / -1;">Conteúdo ministrado *<input type="text" name="content" required placeholder="Descrição do conteúdo ministrado"></label>
+            <button type="submit" class="primary">Salvar conteúdo ministrado</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><div><h3>Histórico de Conteúdos Ministrados</h3></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Data</th><th>Turma</th><th>Componente</th><th>Conteúdo Ministrado</th></tr>
+              </thead>
+              <tbody id="prof-lessons-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-gerenciar-avaliacoes" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Gerenciar Avaliações das Unidades</h3>
+              <p class="muted small">Cadastre instrumentos avaliativos (provas, trabalhos, seminários) por unidade letiva.</p>
+            </div>
+          </div>
+          <form id="prof-assessment-form" class="form-grid">
+            <label>Turma *<select name="class_id" id="prof-eval-class" required></select></label>
+            <label>Unidade *
+              <select name="unit" required>
+                <option value="I Unidade">I Unidade</option>
+                <option value="II Unidade">II Unidade</option>
+                <option value="III Unidade">III Unidade</option>
+                <option value="Recuperação">Recuperação</option>
+              </select>
+            </label>
+            <label>Componente Curricular *<input type="text" name="subject" required placeholder="Ex.: Matemática"></label>
+            <label>Descrição da Avaliação *<input type="text" name="title" required placeholder="Ex.: Avaliação Escrita 01"></label>
+            <label>Data *<input type="date" name="assessment_date" required></label>
+            <label>Valor Máximo<input type="number" name="max_score" step="0.1" value="10.0" min="0.1" max="100"></label>
+            <button type="submit" class="primary">Cadastrar avaliação</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><div><h3>Avaliações Cadastradas nas Unidades</h3></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Data</th><th>Turma</th><th>Unidade</th><th>Componente</th><th>Avaliação</th><th>Valor</th></tr>
+              </thead>
+              <tbody id="prof-assessments-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-emitir-diario" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Emitir Diário de Classe</h3>
+              <p class="muted small">Gere a visualização consolidada do Diário de Classe (frequência, conteúdos e avaliações) para impressão/PDF.</p>
+            </div>
+            <div class="inline-controls">
+              <select id="prof-emitir-diario-class"></select>
+              <button type="button" id="prof-print-diario-btn" class="primary small">🖨 Imprimir / Salvar PDF</button>
+            </div>
+          </div>
+          <div id="prof-diario-preview-box" class="panel-sub">
+            <p class="muted small">Selecione uma turma acima para visualizar o Diário de Classe completo.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-plano-curso" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Visualizar Plano de Curso do Componente Curricular/Disciplina</h3>
+              <p class="muted small">Consulta aos componentes curriculares, áreas do conhecimento e cargas horárias vigentes.</p>
+            </div>
+            <div class="inline-controls">
+              <select id="prof-plano-stage-filter">
+                <option value="">Todas as etapas</option>
+                <option value="Educação Infantil">Educação Infantil</option>
+                <option value="Ensino Fundamental I (1º ao 5º ano)">Ensino Fundamental I (1º ao 5º ano)</option>
+                <option value="Ensino Fundamental II (6º ao 9º ano)">Ensino Fundamental II (6º ao 9º ano)</option>
+                <option value="EJA">EJA</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Etapa</th><th>Componente Curricular / Disciplina</th><th>Área do Conhecimento</th><th>Oferta</th><th>CH Anual</th></tr>
+              </thead>
+              <tbody id="prof-plano-curso-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-atividades-nao-presenciais" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Gerenciar Atividades Não Presenciais</h3>
+              <p class="muted small">Registre atividades complementares/remotas vinculadas à carga horária do componente.</p>
+            </div>
+          </div>
+          <form id="prof-anp-form" class="form-grid">
+            <label>Turma *<select name="class_id" id="prof-anp-class" required></select></label>
+            <label>Componente Curricular *<input type="text" name="subject" required placeholder="Ex.: Ciências"></label>
+            <label>Data de Postagem *<input type="date" name="activity_date" required></label>
+            <label>Carga Horária Equivalente (h)<input type="number" name="hours" value="2" min="1"></label>
+            <label style="grid-column: 1 / -1;">Descrição da Atividade Não Presencial *<input type="text" name="description" required placeholder="Roteiro de estudos, pesquisa ou atividade domiciliar"></label>
+            <button type="submit" class="primary">Registrar atividade</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><div><h3>Atividades Não Presenciais Registradas</h3></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Data</th><th>Turma</th><th>Componente</th><th>Descrição</th><th>CH</th></tr>
+              </thead>
+              <tbody id="prof-anp-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-lancar-resultados" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Lançar Resultados</h3>
+              <p class="muted small">Lance as notas manualmente por estudante ou importe via planilha CSV.</p>
+            </div>
+            <div class="inline-controls">
+              <select id="prof-grades-class"></select>
+              <select id="prof-grades-unit">
+                <option value="I Unidade">I Unidade</option>
+                <option value="II Unidade">II Unidade</option>
+                <option value="III Unidade">III Unidade</option>
+                <option value="Recuperação">Recuperação</option>
+              </select>
+              <input type="text" id="prof-grades-subject" placeholder="Componente (ex: Matemática)" style="min-width: 200px;">
+              <button type="button" id="prof-load-grades-btn" class="secondary">Carregar turma</button>
+            </div>
+          </div>
+
+          <div class="panel-sub">
+            <div class="panel-head">
+              <div>
+                <h4>Importar notas por planilha</h4>
+                <p class="muted small">Baixe o modelo CSV da turma selecionada, preencha as notas e importe de uma só vez.</p>
+              </div>
+              <div class="inline-controls">
+                <button type="button" id="prof-export-grades-csv" class="secondary small">⬇️ Baixar planilha modelo (.csv)</button>
+                <label class="secondary small" style="cursor:pointer; padding: 6px 10px; border: 1px solid #c7d2cb; border-radius: 8px; background: #fff; font-weight: 600;">
+                  📤 Importar planilha (.csv)
+                  <input type="file" id="prof-import-grades-csv" accept=".csv,text/csv" class="hidden">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Estudante</th>
+                  <th>CPF</th>
+                  <th style="width: 140px;">Nota / Resultado</th>
+                  <th>Situação</th>
+                </tr>
+              </thead>
+              <tbody id="prof-grades-body">
+                <tr><td colspan="4" class="muted">Selecione a turma, unidade e clique em "Carregar turma".</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <button type="button" id="prof-save-grades-btn" class="primary hidden">Gravar notas lançadas</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-avaliacoes-nao-realizadas" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Verificar Avaliações não realizadas</h3>
+              <p class="muted small">Identifica estudantes enturmados que ainda estão sem nota lançada nas avaliações.</p>
+            </div>
+            <div class="inline-controls">
+              <select id="prof-missing-eval-class"></select>
+              <select id="prof-missing-eval-unit">
+                <option value="I Unidade">I Unidade</option>
+                <option value="II Unidade">II Unidade</option>
+                <option value="III Unidade">III Unidade</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Estudante</th><th>Turma</th><th>Unidade</th><th>Status da Avaliação</th></tr>
+              </thead>
+              <tbody id="prof-missing-eval-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-rel-estudantes-assinatura" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Relatório de Estudantes por Turma com Assinatura</h3>
+              <p class="muted small">Lista oficial de frequência/reunião com campo para assinatura.</p>
+            </div>
+            <div class="inline-controls">
+              <select id="prof-rel-assinatura-class"></select>
+              <button type="button" class="secondary small" onclick="window.print()">🖨 Imprimir lista</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 50px;">Nº</th>
+                  <th>Nome do Estudante</th>
+                  <th>CPF</th>
+                  <th style="width: 280px;">Assinatura</th>
+                </tr>
+              </thead>
+              <tbody id="prof-rel-assinatura-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-rel-turmas-consolidadas" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Relatório de Turmas Consolidadas e Não Consolidadas por Professor</h3>
+              <p class="muted small">Situação de fechamento e consolidação de notas e frequência por turma.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Turma</th><th>Etapa</th><th>Turno</th><th>Aulas Lançadas</th><th>Notas Lançadas</th><th>Situação</th></tr>
+              </thead>
+              <tbody id="prof-rel-consolidadas-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-rel-rpp-hibrido" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Relatório de Turmas de RPP Híbrido</h3>
+              <p class="muted small">Regime de Progressão Parcial (RPP) Híbrido vinculado às turmas do docente.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Turma</th><th>Modalidade</th><th>Etapa</th><th>Ano Letivo</th><th>Estudantes</th></tr>
+              </thead>
+              <tbody id="prof-rel-rpp-hibrido-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-rel-minhas-rpp" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Minhas Turmas de RPP</h3>
+              <p class="muted small">Acompanhamento individualizado das turmas de Regime de Progressão Parcial sob sua responsabilidade.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Código</th><th>Turma RPP</th><th>Etapa</th><th>Turno</th><th>Total de Alunos</th></tr>
+              </thead>
+              <tbody id="prof-rel-minhas-rpp-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-prof-rel-estudante-pcd" class="page hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Estudante PCD</h3>
+              <p class="muted small">Relação de estudantes com deficiência (PcD) enturmados nas suas turmas para acompanhamento pedagógico e AEE.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Estudante</th><th>CPF</th><th>Turma</th><th>Responsável</th><th>Observações Pedagógicas</th></tr>
+              </thead>
+              <tbody id="prof-rel-pcd-body"></tbody>
             </table>
           </div>
         </div>
