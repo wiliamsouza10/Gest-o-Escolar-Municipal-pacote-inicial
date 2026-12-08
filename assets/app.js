@@ -471,7 +471,6 @@ function renderSecretariaHomeDashboard() {
   const specialEnrollments = activeEnrollments.filter((e) => aeeClassIds.has(e.class_id));
   const enrollmentChanges = allScopedEnrollments.filter((e) => e.status !== "ativa");
 
-  // Alunos únicos: prioriza estudantes cadastrados no escopo (deduplicados por CPF quando informado ou por ID)
   const uniqueStudentKeys = new Set();
   students.forEach((st) => {
     const cpf = normalizeCpf(st.cpf);
@@ -483,7 +482,6 @@ function renderSecretariaHomeDashboard() {
     }
   });
 
-  // Profissionais da educação (gestores, secretários escolares, professores) e colaboradores (monitores)
   const scopedSchoolIds = new Set(schools.map((s) => s.id));
   const educationRoles = new Set(["gestor", "secretario_escolar", "professor"]);
   const educationProfessionals = state.profiles.filter(
@@ -518,7 +516,6 @@ function renderSecretariaHomeDashboard() {
     $("sec-home-mudancas-matricula").textContent = formatNumberPtBR(enrollmentChanges.length);
   }
 
-  // Lista de Escolas (com filtro por nome ou INEP)
   const filterQuery = String($("sec-home-school-filter")?.value || "").trim().toLowerCase();
   const visibleSchools = schools
     .filter((s) => {
@@ -1513,7 +1510,6 @@ async function handleSessionUser(user) {
 }
 
 function bindEvents() {
-  // Login
   $("login-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (state.isSigningIn) return;
@@ -1553,7 +1549,6 @@ function bindEvents() {
     }
   });
 
-  // Links auxiliares na tela de login
   $("forgot-password-link")?.addEventListener("click", async (e) => {
     e.preventDefault();
     const rawUser = $("email")?.value || "";
@@ -1586,13 +1581,11 @@ function bindEvents() {
     }
   });
 
-  // Logout
   $("logout")?.addEventListener("click", async () => {
     await supabase.auth.signOut();
     await handleSessionUser(null);
   });
 
-  // Navegação lateral
   document.querySelectorAll(".nav-item[data-page], .sidebar-subitem[data-page], .quick[data-goto]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const page = btn.getAttribute("data-page") || btn.getAttribute("data-goto");
@@ -1600,7 +1593,6 @@ function bindEvents() {
     });
   });
 
-  // Dropdowns da barra lateral
   [
     ["sidebar-aluno-toggle", "sidebar-aluno-dropdown", "sidebar-aluno-submenu"],
     ["sidebar-turmas-toggle", "sidebar-turmas-dropdown", "sidebar-turmas-submenu"],
@@ -1616,7 +1608,6 @@ function bindEvents() {
     });
   });
 
-  // Filtro de escola na topbar (Secretaria)
   $("secretaria-school-search")?.addEventListener("change", (e) => {
     const val = String(e.target.value || "").toLowerCase();
     const found = state.schools.find(
@@ -1658,7 +1649,6 @@ function bindEvents() {
     renderAll();
   });
 
-  // Cadastrar nova turma
   const currentYear = new Date().getFullYear();
   if ($("class-school-year")) $("class-school-year").value = currentYear;
 
@@ -1699,7 +1689,6 @@ function bindEvents() {
     navigateTo("gerenciar-turma");
   });
 
-  // Gerenciar Turma (Abrir, Editar, Excluir)
   $("manage-class-search")?.addEventListener("input", () => renderClasses());
 
   $("manage-classes-body")?.addEventListener("click", (e) => {
@@ -1814,7 +1803,6 @@ function bindEvents() {
     await loadAllData();
   });
 
-  // Abas internas da turma selecionada
   document.querySelectorAll(".turma-settings-item[data-turma-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".turma-settings-item").forEach((b) => b.classList.remove("active"));
@@ -1828,7 +1816,6 @@ function bindEvents() {
     navigateTo("gerenciar-turma");
   });
 
-  // Cadastro de Aluno
   $("student-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -1861,7 +1848,6 @@ function bindEvents() {
     await loadAllData();
   });
 
-  // Gerenciar Aluno
   $("manage-student-search")?.addEventListener("input", () => renderStudents());
 
   $("manage-students-body")?.addEventListener("click", (e) => {
@@ -1921,7 +1907,6 @@ function bindEvents() {
     await loadAllData();
   });
 
-  // Matrículas
   $("enrollment-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -1972,7 +1957,6 @@ function bindEvents() {
     await loadAllData();
   });
 
-  // Diário de classe
   $("lesson-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -2059,7 +2043,6 @@ function bindEvents() {
     await loadAllData();
   });
 
-  // Matriz Curricular e Monitores
   $("curriculum-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -2106,7 +2089,6 @@ function bindEvents() {
     await loadAllData();
   });
 
-  // Censo Escolar (blocos e cadastro de escola)
   $("toggle-school-census-panel")?.addEventListener("click", () => {
     $("school-census-panel")?.classList.toggle("hidden");
     applyCensusValidationPermissions();
@@ -2204,7 +2186,6 @@ function bindEvents() {
     await loadAllData();
   });
 
-  // Usuários (Edge Function create-user)
   $("user-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -2280,7 +2261,6 @@ function bindEvents() {
     await loadAllData();
   });
 
-  // Licenciamento de Cidades (Proprietário)
   $("city-license-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -2349,7 +2329,6 @@ function bindEvents() {
     await loadAllData();
   });
 
-  // Transferências
   $("internal-transfer-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -2407,7 +2386,6 @@ function bindEvents() {
     await loadAllData();
   });
 }
-
 
 function getProfStorageKey() {
   return `sge_prof_data_${state.user?.id || "anon"}`;
@@ -2856,7 +2834,7 @@ function bindProfessorEvents() {
   });
 
   $("prof-download-guide-btn")?.addEventListener("click", () => {
- const csv = "Matricula_ou_CPF;Nome_Estudante;Nota_Unidade\n00000000000;EXEMPLO DE ESTUDANTE;8.5\n";
+    const csv = "Matricula_ou_CPF;Nome_Estudante;Nota_Unidade\n00000000000;EXEMPLO DE ESTUDANTE;8.5\n";
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -3216,9 +3194,8 @@ function bindProfessorEvents() {
       const st = studentMap.get(en.student_id);
       lines.push(`${normalizeCpf(st?.cpf)};${st?.full_name || "Estudante"};`);
     });
-    const blob = new Blob([lines.join("
-")], { type: "text/csv;charset=utf-8;" });
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `planilha_notas_${classId.slice(0, 6)}.csv`;
     a.click();
@@ -3233,12 +3210,12 @@ function bindProfessorEvents() {
       showNotice("Selecione a turma antes de importar a planilha.", true);
       return;
     }
+    const enrolled = state.enrollments.filter((en) => en.class_id === classId && en.status === "ativa");
+    const studentMap = new Map(state.students.map((s) => [s.id, s]));
     const reader = new FileReader();
     reader.onload = () => {
       const text = String(reader.result || "");
-      const rows = text.split(/
-?
-const rows = text.split(/\r?\n/).slice(1).filter(Boolean);
+      const rows = text.split(/\r?\n/).slice(1).filter(Boolean);
       let imported = 0;
       rows.forEach((line) => {
         const [cpfRaw, nameRaw, gradeRaw] = line.split(/[;,]/).map((s) => s.trim());
@@ -3332,14 +3309,23 @@ const rows = text.split(/\r?\n/).slice(1).filter(Boolean);
   });
 }
 
-
 async function init() {
   setAuthLayout(false);
   bindEvents();
   bindProfessorEvents();
 
   const { data } = await supabase.auth.getSession();
-  const rows = text.split(/\r?\n/).slice(1).filter(Boolean);
+  await handleSessionUser(data?.session?.user || null);
+
+  supabase.auth.onAuthStateChange(async (event, session) => {
+    if (event === "SIGNED_OUT") {
+      await handleSessionUser(null);
+    } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+      if (session?.user && !state.isSigningIn) {
+        await handleSessionUser(session.user);
+      }
+    }
+  });
 }
 
 init();
