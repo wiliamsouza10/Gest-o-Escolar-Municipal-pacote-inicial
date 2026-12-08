@@ -2856,9 +2856,7 @@ function bindProfessorEvents() {
   });
 
   $("prof-download-guide-btn")?.addEventListener("click", () => {
-    const csv = "Matricula_ou_CPF;Nome_Estudante;Nota_Unidade
-00000000000;EXEMPLO DE ESTUDANTE;8.5
-";
+ const csv = "Matricula_ou_CPF;Nome_Estudante;Nota_Unidade\n00000000000;EXEMPLO DE ESTUDANTE;8.5\n";
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -3191,7 +3189,6 @@ function bindProfessorEvents() {
     const unit = $("prof-grades-unit")?.value || "I Unidade";
     const subject = String($("prof-grades-subject")?.value || "Geral").trim() || "Geral";
     if (!classId) return;
-
     document.querySelectorAll("#prof-grades-body tr[data-grade-student]").forEach((row) => {
       const sid = row.getAttribute("data-grade-student");
       const val = row.querySelector(".prof-grade-input")?.value;
@@ -3221,7 +3218,7 @@ function bindProfessorEvents() {
     });
     const blob = new Blob([lines.join("
 ")], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     a.href = URL.createObjectURL(blob);
     a.download = `planilha_notas_${classId.slice(0, 6)}.csv`;
     a.click();
@@ -3241,11 +3238,8 @@ function bindProfessorEvents() {
       const text = String(reader.result || "");
       const rows = text.split(/
 ?
-/).slice(1).filter(Boolean);
-      const enrolled = state.enrollments.filter((en) => en.class_id === classId && en.status === "ativa");
-      const studentMap = new Map(state.students.map((s) => [s.id, s]));
+const rows = text.split(/\r?\n/).slice(1).filter(Boolean);
       let imported = 0;
-
       rows.forEach((line) => {
         const [cpfRaw, nameRaw, gradeRaw] = line.split(/[;,]/).map((s) => s.trim());
         if (!gradeRaw) return;
@@ -3345,9 +3339,7 @@ async function init() {
   bindProfessorEvents();
 
   const { data } = await supabase.auth.getSession();
-  if (data?.session?.user) {
-    await handleSessionUser(data.session.user);
-  }
+  const rows = text.split(/\r?\n/).slice(1).filter(Boolean);
 }
 
 init();
