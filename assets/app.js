@@ -1422,11 +1422,8 @@ function renderUsers() {
     if (isSchoolAdmin) {
       roleSelect.innerHTML = `
         <option value="professor">Professor</option>
-        <option value="monitor_complementar">Professor das diversificadas</option>
       `;
-      if (currentVal === "professor" || currentVal === "monitor_complementar") {
-        roleSelect.value = currentVal;
-      }
+      roleSelect.value = "professor";
     } else {
       roleSelect.innerHTML = `
         <option value="gestor">Gestor escolar</option>
@@ -1442,7 +1439,7 @@ function renderUsers() {
   const hintEl = $("user-form-hint");
   if (hintEl) {
     hintEl.textContent = isSchoolAdmin
-      ? "Como Gestor ou Secretário Escolar, você pode cadastrar Professores e Professores das Diversificadas vinculados à sua unidade escolar (login via CPF e Senha)."
+      ? "Como Gestor ou Secretário Escolar, você pode cadastrar apenas usuários com perfil de Professor vinculados à sua unidade escolar (login via CPF e Senha)."
       : "Para Secretário escolar, Gestor escolar e Professor, o login será feito com CPF e Senha.";
   }
 
@@ -1452,9 +1449,7 @@ function renderUsers() {
 
   const visibleProfiles = isSchoolAdmin
     ? state.profiles.filter(
-        (p) =>
-          p.school_id === scopedSchoolId &&
-          (p.role === "professor" || p.role === "monitor_complementar")
+        (p) => p.school_id === scopedSchoolId && p.role === "professor"
       )
     : state.profiles;
 
@@ -1467,7 +1462,7 @@ function renderUsers() {
     .map((p) => {
       const canDelete =
         p.id !== state.user?.id &&
-        (!isSchoolAdmin || (p.role === "professor" || p.role === "monitor_complementar"));
+        (!isSchoolAdmin || p.role === "professor");
       return `
       <tr>
         <td><strong>${escapeHtml(p.full_name)}</strong></td>
@@ -2268,8 +2263,8 @@ function bindEvents() {
     const isSchoolAdmin = currentRole === "gestor" || currentRole === "secretario_escolar";
     const role = String(fd.get("role") || "");
 
-    if (isSchoolAdmin && role !== "professor" && role !== "monitor_complementar") {
-      showNotice("Seu perfil permite cadastrar apenas Professor ou Professor das diversificadas.", true);
+    if (isSchoolAdmin && role !== "professor") {
+      showNotice("Seu perfil permite cadastrar apenas usuários com perfil de Professor.", true);
       return;
     }
 
